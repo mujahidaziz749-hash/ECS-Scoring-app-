@@ -716,7 +716,7 @@ function defaultState(seriesNumber){
     id: genSeriesId(),
     createdAt: new Date().toISOString(),
     seriesNumber: seriesNumber || 1,
-    totalMatches: 7,
+    totalMatches: 8,
     standardOvers: 8, // used only as a starting estimate for the fair target — updates automatically once real match overs are known
     teams: {
       A: { name: "Team Blue", color: "blue", captainId: null, players: [] },
@@ -733,7 +733,7 @@ function defaultState(seriesNumber){
                  assign karti hai (balls mein) — jaise kisi pure batsman ko batting zyada aur bowling
                  kam, kisi specialist bowler ko ulta. Poora system phir usi assigned number ko
                  fair-share target maan kar chalta hai (bonus/special/round-up sab waise hi). */
-    quotaMode: "auto",
+    quotaMode: "fixed", // v141: default FIXED quota (har player ko 60 balls khud lag jati hain)
     fixedQuota: { A:{}, B:{} }, // {pid: {bat:N, bowl:N}} — season-wide BALLS, sirf quotaMode==="fixed" mein
 
     /* Jab koi player bech-series mein ek team se doosri team mein transfer hota hai, uski ab tak ki
@@ -746,8 +746,11 @@ function defaultState(seriesNumber){
        se kabhi bhi koi bhi value set kar sakti hai. Jab koi player absent ho aur uska cover na ho,
        itni hi balls team bonus pool mein add hoti hain (aur ye hi uski season quota se bhi katti
        hain, chahe cover ho ya na ho) — batting ke liye absentPenaltyBat, bowling ke liye absentPenaltyBowl. */
-    absentPenaltyBat: 6,
-    absentPenaltyBowl: 6,
+    absentPenaltyBat: 9,
+    absentPenaltyBowl: 9,
+    pen: { a3:true, a4:true, ent:true },
+    capBat: 18, capBowl: 18, minRetire: 9, minBowlers: 5,
+    roundOff: { mode:'custom', unit:'balls', value:4 },
 
     /* v67 — STANDARD CRICKET MODE. Jab true ho to poori quota/rotation engine (12-ball batting
        stint, 2-over bowling cap, bonus/special balls, absent-player penalty/deduction, forced
@@ -3686,6 +3689,7 @@ function addPlayerToSquad(tk, name, opts){
   }
   const p = { id: uid(), name };
   team.players.push(p);
+  try{ if(state.quotaMode==='fixed'){ state.fixedQuota[tk] = state.fixedQuota[tk]||{}; if(!state.fixedQuota[tk][p.id]) state.fixedQuota[tk][p.id] = {bat:ECS_FIXED_BALLS, bowl:ECS_FIXED_BALLS}; } }catch(e){}
   recordKnownPlayer(name);               // backend saved-list mein bhi add — agli dafa search mein aayega
   registerPlayerInLiveMatches(tk, p.id); // live match mein foran present, taake abhi select ho sake
   logSquadChange("add", `${name} ko ${team.name} mein add kiya gaya${opts.duringMatch?" (match ke dauran)":""}.`);
@@ -9259,6 +9263,20 @@ function exportRulesPdf(){
   savePdfWithData(doc, `Evening_Cricket_Rules_Regulations.pdf`, buildRulesPayload()); // v80: data PDF mein chhupa — wapas import ho sakta hai
 }
 
+(function(){ /* v141 hooks: scorecard + entry view counters */
+  window.__stHook = function(){
+    try{
+      const b = buildMatchHistoryCard;
+      buildMatchHistoryCard = function(m, opts){
+        const x = b.apply(this, arguments);
+        try{ if(m && m.status==='completed' && x && x.dataset){ x.dataset.scid = (state && state.id ? state.id : 's') + '_' + (m.uid || m.number || ''); x.dataset.sct = 'Series ' + (state && state.seriesNumber || '') + ' · Match ' + m.number + (state && state.name ? ' · ' + state.name : ''); } }catch(e){}
+        return x;
+      };
+      const f = renderFinance;
+      renderFinance = function(){ try{ window.__stEnt && window.__stEnt(); }catch(e){} return f.apply(this, arguments); };
+    }catch(e){ console.error(e); }
+  };
+})();
 function buildMatchHistoryCard(m, opts){
   opts = opts || {};
   const paused = !!opts.paused;
@@ -10707,7 +10725,7 @@ function createSeriesFromTeams(idA, idB, total, overs){
   matchWizard = null; editHubNum = null; saveState();
   return ns;
 }
-function createNewSeries(){ ecsNewSeries = {a:'',b:'',total:7,overs:8}; ecsSub=null; activeTab='series'; render(); }
+function createNewSeries(){ ecsNewSeries = {a:'',b:'',total:8,overs:8}; ecsSub=null; activeTab='series'; render(); }
 function switchSeries(id){
   const s = root.seriesList.find(x=>x.id===id); if(!s) return;
   root.activeSeriesId = id; state = s; matchWizard = null; editHubNum = null;
@@ -11247,11 +11265,12 @@ function createSeriesFromTeams(idA, idB, total, overs, name, extra){
     ns.teams[tk].name = t.name; ns.teams[tk].color = (tk==='A'?'blue':'green');
     ns.teams[tk].players = t.players.map(p=>({id:p.id, name:p.name})); ns.teams[tk].captainId = t.captainId; ns.fixedQuota[tk] = {};
   });
+  ecsFixedFill(ns);
   root.seriesList = root.seriesList.filter(s=>!sBlank(s));
   root.seriesList.push(ns); root.activeSeriesId = ns.id; state = ns; matchWizard = null; editHubNum = null; saveState();
   return ns;
 }
-function createNewSeries(){ ecsNewSeries = {name:'', type:'bi', total:7, overs:8, sel:{}}; ecsSub = null; activeTab = 'series'; render(); }
+function createNewSeries(){ ecsNewSeries = {name:'', type:'bi', total:8, overs:8, sel:{}}; ecsSub = null; activeTab = 'series'; render(); }
 function ecsDeleteGroup(g){
   const n = g.items.reduce((a,s)=>a+s.matches.filter(m=>m.status==='completed').length,0);
   if(!confirm(`"${g.name}" (${n} matches) permanently delete kar dein? Iske sab match, scorecard aur stats hat jayenge.\n\nTip: pehle Full PDF export kar lein.`)) return;
@@ -11400,10 +11419,36 @@ function ecsOpenSeries(s){ switchSeries(s.id); }
 
 /* --- Caps / extra settings: ab engine ke minBowlersRequired ko bhi override kiya ja sakta hai --- */
 function minBowlersRequired(overs){ const v = state && state.minBowlers; if(typeof v==='number' && v>=1) return Math.round(v); return overs>=7 ? 5 : 4; }
+const ECS_FIXED_BALLS = 60;
+function ecsFixedFill(ns){
+  try{
+    if(!ns || ns.quotaMode!=='fixed') return;
+    ns.fixedQuota = ns.fixedQuota || {A:{},B:{}};
+    ['A','B'].forEach(tk=>{
+      ns.fixedQuota[tk] = ns.fixedQuota[tk] || {};
+      ((ns.teams[tk]||{}).players||[]).forEach(p=>{
+        const q = ns.fixedQuota[tk][p.id];
+        if(!q) ns.fixedQuota[tk][p.id] = {bat:ECS_FIXED_BALLS, bowl:ECS_FIXED_BALLS};
+        else { if(q.bat==null) q.bat = ECS_FIXED_BALLS; if(q.bowl==null) q.bowl = ECS_FIXED_BALLS; }
+      });
+    });
+  }catch(e){}
+}
+function ecsMigrateDefaults(){
+  try{
+    if(!root || root.dflt142) return;
+    root.dflt142 = 1;
+    root.defaults = {capBat:18, capBowl:18, minRetire:9, minBowlers:5};
+    root.penDefaults = {pen:{a3:true,a4:true,ent:true}, bat:9, bowl:9};
+    root.penKeep = true;
+  }catch(e){}
+}
 function ecsDefaultsFor(ns){
+  ecsMigrateDefaults();
   try{ const pd = root.penDefaults; if(pd){ ns.pen = Object.assign({a3:false,a4:false,ent:false}, pd.pen||{}); if(typeof pd.bat==='number') ns.absentPenaltyBat = pd.bat; if(typeof pd.bowl==='number') ns.absentPenaltyBowl = pd.bowl; } }catch(e){}
   const d = root.defaults || {};
   ['capBat','capBowl','minRetire','minBowlers'].forEach(k=>{ if(typeof d[k]==='number') ns[k] = d[k]; });
+  ecsFixedFill(ns);
 }
 
 /* ---------- Team pickers (JSL jaisa: Team 1 / Team 2 / Team 3 — naam likho ya list se chuno) ---------- */
@@ -11925,7 +11970,7 @@ function renderSeriesMgr(){
   groups.forEach(g=> wrap.appendChild(ecsGroupCard(g)));
   return wrap;
 }
-function createNewSeries(){ ecsNewSeries = {name:'', type:'bi', total:7, overs:8, picks:['','','']}; ecsSub = null; activeTab = 'series'; render(); }
+function createNewSeries(){ ecsNewSeries = {name:'', type:'bi', total:8, overs:8, picks:['','','']}; ecsSub = null; activeTab = 'series'; render(); }
 
 
 /* ================= PDFs (v86): Squad / Players list / Poster ================= */
@@ -15264,7 +15309,7 @@ function ecsDedupeReg(){
 }
 (function(){
   const o = ecsInit;
-  ecsInit = function(){ o(); if(root && !root.dedupeV98){ root.dedupeV98 = 1; try{ ecsDedupeReg(); }catch(e){ console.error(e); } } };
+  ecsInit = function(){ if(!window.__stHooked){ window.__stHooked=1; try{ window.__stHook(); }catch(e){} } o(); if(root && !root.dedupeV98){ root.dedupeV98 = 1; try{ ecsDedupeReg(); }catch(e){ console.error(e); } } };
 })();
 
 /* ---- Teams Manager: player replace (usi serial number par) ---- */
@@ -18476,6 +18521,54 @@ ${j.f1?`<div class="L4f1">${E(j.f1)}</div>`:''}
       if(!ls.g('lv_seen')) ls.s('lv_seen','1');
     }catch(e){}
   }
+
+  /* ---- v141: app / scorecard / entry view counters (anonymous device records; only Owner/Admin can read) ---- */
+  const stKey=(k,id)=>vbase()+'_'+k+'_log_viewers/'+encodeURIComponent(id)+'.json';
+  function stLog(kind,id,title){
+    try{
+      if(!CL||W.isAdm()) return;
+      const sid=id?String(id).replace(/[^A-Za-z0-9_-]/g,'_'):'', rid=kind==='sc'?sid+'~'+VID:VID;
+      const CK='lv_st_'+kind+'_'+sid, nowT=Date.now(), gap=kind==='app'?1800000:21600000;
+      let st=null; try{ st=JSON.parse(ls.g(CK)||'null'); }catch(e){}
+      st=st||{f:nowT,c:0,w:0};
+      if(nowT-st.w<gap) return;
+      const prevW=st.w; st.c++; st.w=nowT; ls.s(CK,JSON.stringify(st));
+      const body={f:st.f,c:st.c,t:{'.sv':'timestamp'},d:devStr(),r:(st.c>1||RET)?1:0,s:(ls.g('lv_src')||'')};
+      if(title) body.mt=String(title).slice(0,60);
+      const nm=myNm(); if(nm.n) body.n=nm.n;
+      const back=()=>{ st.c--; st.w=prevW; try{ ls.s(CK,JSON.stringify(st)); }catch(e){} };
+      fetch(stKey(kind==='sc'?'sc':kind==='ent'?'ent':'app',rid),{method:'PUT',body:JSON.stringify(body)}).then(r=>{ if(!r.ok) back(); }).catch(back);
+    }catch(e){}
+  }
+  const stIO=('IntersectionObserver' in window)?new IntersectionObserver(es=>{ es.forEach(en=>{ const el=en.target; if(en.isIntersecting){ clearTimeout(el._stt); el._stt=setTimeout(()=>stLog('sc',el.dataset.scid,el.dataset.sct),1500); } else clearTimeout(el._stt); }); },{threshold:.35}):null;
+  function stScan(){ try{ if(!stIO) return; document.querySelectorAll('[data-scid]:not([data-sco])').forEach(el=>{ el.dataset.sco='1'; stIO.observe(el); }); }catch(e){} }
+  try{ new MutationObserver(()=>{ clearTimeout(stScan._t); stScan._t=setTimeout(stScan,400); }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){}
+  setTimeout(()=>stLog('app'),4000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) stLog('app'); });
+  window.__stEnt=()=>stLog('ent','');
+  const stHtml=(A1,S1,E1)=>{
+    const now=Date.now(), DAY=864e5;
+    const arr=o=>Object.keys(o||{}).map(k=>Object.assign({k},o[k])).filter(x=>x&&typeof x.t==='number');
+    const cnt=(a,fn)=>{ const c={}; a.forEach(x=>{ const k=fn(x); c[k]=(c[k]||0)+1; }); return Object.entries(c).sort((p,q)=>q[1]-p[1]).map(([k,v])=>E(k)+' <b>'+v+'</b>').join(' · ')||'-'; };
+    const card=s=>'<div style="background:#0b1428;border-radius:14px;padding:10px;margin:8px 0;font-size:.84rem;line-height:1.55">'+s+'</div>';
+    const a=arr(A1), s=arr(S1), en=arr(E1);
+    const sum=x=>x.reduce((p,q)=>p+(q.c||1),0), act=(x,d)=>x.filter(q=>q.t>=now-d*DAY).length;
+    let h='<h3 style="margin:4px 0;font-size:1rem">📈 App &amp; scorecard views</h3><div style="font-size:.74rem;opacity:.7">Sirf viewers/members ki ginti (admin/owner ki apni opens nahi ginti). Har device ek hi baar unique ginta hai.</div>';
+    h+=card('<div style="font-weight:800">📱 App kholne wale</div>'
+      +'<div>Ab tak alag devices: <b>'+a.length+'</b> · Kul visits: <b>'+sum(a)+'</b></div>'
+      +'<div>Aaj: <b>'+act(a,1)+'</b> · 7 din: <b>'+act(a,7)+'</b> · 30 din: <b>'+act(a,30)+'</b></div>'
+      +'<div>🆕 Naye: <b>'+a.filter(x=>!x.r).length+'</b> · 🔁 Dobara aane wale: <b>'+a.filter(x=>x.r).length+'</b></div>'
+      +'<div>📱 '+cnt(a,x=>String(x.d||'?').split(' · ')[0])+'</div>'
+      +(a.length?'':'<div style="opacity:.7">Abhi koi data nahi — jaise hi log app kholenge yahan ginti aayegi.</div>'));
+    const by={}; s.forEach(x=>{ const m=x.k.split('~')[0]; const g=by[m]=by[m]||{t:x.mt||m,a:[],mx:0}; g.a.push(x); g.mx=Math.max(g.mx,x.t); if(x.mt) g.t=x.mt; });
+    const ms=Object.values(by).sort((p,q)=>q.mx-p.mx).slice(0,15);
+    h+=card('<div style="font-weight:800">📋 Scorecard views (match wise)</div>'+(ms.length?ms.map(g=>'<div style="margin-top:6px"><b>'+E(g.t)+'</b><br><span style="opacity:.85">👁 '+g.a.length+' alag log · '+sum(g.a)+' views · aakhri: '+E(new Date(g.mx).toLocaleString())+'</span>'+(g.a.some(x=>x.n)?'<br><span style="opacity:.75">✍ '+g.a.filter(x=>x.n).map(x=>E(x.n)).join(', ')+'</span>':'')+'</div>').join(''):'<div style="opacity:.7">Abhi kisi scorecard ka view record nahi hua.</div>'));
+    if(en.length||/ECS/i.test((CL&&CL.club)||'')||document.title&&/ECS|Evening/i.test(document.title)) h+=card('<div style="font-weight:800">💰 Entry (Monthly Entry) views</div>'
+      +'<div>Alag devices: <b>'+en.length+'</b> · Kul views: <b>'+sum(en)+'</b></div>'
+      +'<div>Aaj: <b>'+act(en,1)+'</b> · 7 din: <b>'+act(en,7)+'</b> · 30 din: <b>'+act(en,30)+'</b></div>'
+      +(en.some(x=>x.n)?'<div style="opacity:.8">✍ '+en.filter(x=>x.n).map(x=>E(x.n)+' ('+(x.c||1)+')').join(', ')+'</div>':''));
+    return h;
+  };
   const ovl=(title)=>{ const o=document.createElement('div'); o.style.cssText='position:fixed;inset:0;z-index:2147483300;background:rgba(3,8,22,.9);overflow:auto;padding:10px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#eef3ff'; o.innerHTML='<div style="max-width:480px;margin:0 auto;background:#101c33;border-radius:18px;padding:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><h3 style="margin:0;font-size:1.05rem">'+E(title)+'</h3><button data-cl="1" data-xx style="border:0;border-radius:10px;padding:8px 12px;font-weight:800;background:#8a2a2a;color:#fff">✕ Close</button></div><div data-bd></div></div>'; o.querySelector('[data-xx]').onclick=()=>o.remove(); document.body.appendChild(o); return o; };
   const inp='width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #3a5190;background:#0b1428;color:#fff;font-size:1rem;margin:4px 0 8px';
   const btn=(bg)=>'border:0;border-radius:12px;padding:12px 14px;font-weight:800;color:#fff;background:'+(bg||'#2f4a8f')+';margin:4px 4px 0 0;font-size:.9rem';
@@ -18499,15 +18592,15 @@ ${j.f1?`<div class="L4f1">${E(j.f1)}</div>`:''}
     const o=ovl('📊 Viewers'), bd=o.querySelector('[data-bd]'); bd.textContent='Loading…';
     let tok; try{ tok=await clToken(); }catch(e){ bd.textContent='Admin login needed.'; return; }
     const A_=encodeURIComponent(tok);
-    const [lr,mr]=await Promise.all([fetch(vbase()+'_log_viewers.json?auth='+A_).catch(()=>null),fetch(memBase()+'.json?auth='+A_).catch(()=>null)]);
+    const [lr,mr,ar,sr,er]=await Promise.all([fetch(vbase()+'_log_viewers.json?auth='+A_).catch(()=>null),fetch(memBase()+'.json?auth='+A_).catch(()=>null),fetch(vbase()+'_app_log_viewers.json?auth='+A_).catch(()=>null),fetch(vbase()+'_sc_log_viewers.json?auth='+A_).catch(()=>null),fetch(vbase()+'_ent_log_viewers.json?auth='+A_).catch(()=>null)]);
     if(!lr||!lr.ok){ bd.innerHTML='<div style="color:#ff9a9a">Could not read viewer data. Update the Firebase rules (the new rules file) and try again.</div>'; return; }
-    const log=(await lr.json())||{}, mem=(mr&&mr.ok?(await mr.json()):null)||{};
+    const log=(await lr.json())||{}, mem=(mr&&mr.ok?(await mr.json()):null)||{}; const sA=(ar&&ar.ok?await ar.json():null)||{}, sS=(sr&&sr.ok?await sr.json():null)||{}, sE=(er&&er.ok?await er.json():null)||{};
     const now=Date.now(), old=[]; const by={};
     Object.keys(log).forEach(k=>{ const x=log[k]; if(!x||typeof x.l!=='number') return; if(x.l<now-45*864e5){ old.push(k); return; } const m=k.split('~')[0]; (by[m]=by[m]||{t:x.mt||m,a:[]}).a.push(x); });
     old.slice(0,60).forEach(k=>fetch(vbase()+'_log_viewers/'+encodeURIComponent(k)+'.json?auth='+A_,{method:'DELETE'}).catch(()=>{}));
     const cnt=(arr,fn)=>{ const c={}; arr.forEach(x=>{ const k=fn(x); c[k]=(c[k]||0)+1; }); return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>E(k)+' <b>'+v+'</b>').join(' · ')||'-'; };
     const card=s=>'<div style="background:#0b1428;border-radius:14px;padding:10px;margin:8px 0;font-size:.84rem;line-height:1.5">'+s+'</div>';
-    let h=''; const ms=Object.values(by).map(g=>{ g.mx=Math.max(...g.a.map(x=>x.l)); g.mn=Math.min(...g.a.map(x=>x.f||x.l)); return g; }).sort((a,b)=>b.mx-a.mx).slice(0,15);
+    let h=stHtml(sA,sS,sE)+'<h3 style="margin:14px 0 4px;font-size:1rem">🔴 Live match viewers</h3>'; const ms=Object.values(by).map(g=>{ g.mx=Math.max(...g.a.map(x=>x.l)); g.mn=Math.min(...g.a.map(x=>x.f||x.l)); return g; }).sort((a,b)=>b.mx-a.mx).slice(0,15);
     if(!ms.length) h+=card('No viewer data yet. It is recorded while a match is live and people have the app open.');
     ms.forEach(g=>{
       const a=g.a, ev=[]; a.forEach(x=>{ ev.push([x.f||x.l,1],[x.l,-1]); }); ev.sort((p,q)=>p[0]-q[0]||q[1]-p[1]); let c=0,pk=0; ev.forEach(e=>{ c+=e[1]; if(c>pk) pk=c; });
