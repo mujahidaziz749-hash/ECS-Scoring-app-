@@ -647,7 +647,7 @@ const COL=['#2d7ff9','#1fbf6b','#e5484d','#f2b632','#9b6fd6','#22c3c3','#ff7a3d'
 const MODS=[['tour','🏆','Tournament Manager'],['ser','📅','Series Manager'],['ind','⚡','Individual Match'],['play','🏏','Play Match'],['teams','👥','Teams Manager'],['hist','📋','History of Matches'],['entry','💰','Entry Management'],['rules','📜','Rules & Regulations'],['plist','🧢','List of Players'],['data','💾','Import / Export']];
 const A={},V={};
 let pendingDone=null;
-function doneDialog(id){const m=db.matches.find(x=>x.id===id);if(!m)return;const o=dlg(`<div style="font-size:1.1rem;font-weight:800;margin-bottom:6px">✅ Match complete ho gaya</div><div class="win" style="margin-bottom:8px">${e(m.result)}</div><div style="font-size:.9rem;line-height:1.5">Is match ka scorecard dekhne ke liye <b>Main Menu → History of Matches</b> mein jao.</div><button class="b g wide" id="dp">⭐ Player of the Match poster</button><button class="b s wide" id="dk">OK</button>`);o.querySelector('#dk').onclick=()=>{o.remove();go('home')};o.querySelector('#dp').onclick=()=>{o.remove();go('home');setTimeout(()=>A.pgo('mpom|'+id),80)}}
+function doneDialog(id){const m=db.matches.find(x=>x.id===id);if(!m)return;const o=dlg(`<div style="font-size:1.1rem;font-weight:800;margin-bottom:6px">✅ Match complete ho gaya</div><div class="win" style="margin-bottom:8px">${e(m.result)}</div><div style="font-size:.9rem;line-height:1.5">Is match ka scorecard dekhne ke liye <b>Main Menu → History of Matches</b> mein jao.</div><button class="b g wide" id="dp">⭐ Player of the Match poster</button>${soCan(m)&&!m.so?'<button class="b wide" id="dso">⚡ Super Over khelo / entry karo</button>':''}<button class="b s wide" id="dk">OK</button>`);if(o.querySelector('#dso'))o.querySelector('#dso').onclick=()=>{o.remove();go('home');setTimeout(()=>A.so(id),80)};o.querySelector('#dk').onclick=()=>{o.remove();go('home')};o.querySelector('#dp').onclick=()=>{o.remove();go('home');setTimeout(()=>A.pgo('mpom|'+id),80)}}
 function R(){const TH={home:'home',teams:'teams',tour:'tour',ser:'series',ind:'indiv',play:'play',hist:'hist',entry:'entry',rules:'rules',plist:'players',data:'home',edit:'hist',pcareer:'players',lb:'hist'};document.body.className='th-'+(view==='play'&&cur()?'live':(TH[view]||'home'));$('#app').innerHTML=(view==='play'&&cur()?'<div class="row" style="margin-bottom:4px"><button class="b s" data-a="home" style="flex:1">🏠 Home</button><button class="b s" data-a="tools" style="flex:1">⋮ Tools</button></div>':view!=='home'?'<button class="b s" data-a="home">🏠 Home</button>':'')+(V[view]||V.home)();save();applyST();if(pendingDone){const id=pendingDone;pendingDone=null;doneDialog(id)}}
 function VW(){try{return !!(CL&&!isAdm())}catch(e){return false}}
 function go(v,c){view=v;ctx=c||{};R();scrollTo(0,0)}
@@ -1418,7 +1418,7 @@ const elog=(m,t)=>(m.log=m.log||[]).push(new Date().toLocaleString()+' - '+t);
 function resOf(m){if(m.man){const w=m.man==='a'?m.a:m.man==='b'?m.b:null;return{w,t:w?T(w).name+" won (captain's decision)":"Match tied (captain's decision)"}}
  const[a,b]=m.inns;if(!b)return{w:null,t:m.result};
  if(b.runs>a.runs){const k=T(b.bat).players.length-1-b.wk;return{w:b.bat,t:`${T(b.bat).name} won by ${k} wicket${k===1?'':'s'}`}}
- if(a.runs>b.runs)return{w:a.bat,t:`${T(a.bat).name} won by ${a.runs-b.runs} runs`};return{w:null,t:'Match tied'}}
+ if(a.runs>b.runs)return{w:a.bat,t:`${T(a.bat).name} won by ${a.runs-b.runs} runs`};if(m.so&&m.so.w&&m.so.ord)return{w:m.so.w,t:T(m.so.w).name+' won by Super Over ('+(()=>{const[x,y]=m.so.ord;return T(x).name+' '+m.so.r[x].runs+'/'+m.so.r[x].wk+' - '+T(y).name+' '+m.so.r[y].runs+'/'+m.so.r[y].wk})()+')'};return{w:null,t:'Match tied'}}
 function recalc(m){m.inns.forEach(i=>{i.runs=0;i.wk=0;i.lb=0;i.balls.forEach(x=>{i.runs+=x.r+((x.ex==='wd'||x.ex==='nb')?1:0);if(x.ex!=='wd'&&x.ex!=='nb')i.lb++;if(x.wk)i.wk++})});
  if(m.status==='completed'){const r=resOf(m);m.win=r.w;m.result=r.t}}
 V.edit=()=>{const m=db.matches.find(x=>x.id===ctx.mid);if(!m)return '<div class="card">Match nahi mila.</div>';
@@ -1427,7 +1427,7 @@ V.edit=()=>{const m=db.matches.find(x=>x.id===ctx.mid);if(!m)return '<div class=
  let outs='';m.inns.forEach((x,n)=>{outs+=`<h3>${n+1}st/nd Innings - ${e(T(x.bat).name)}</h3>`+bat_(x).map(z=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--b)"><div style="flex:3"><b>${e(z.n)}</b><div class="m">${e(z.d)}</div></div><button class="b s sm" data-a="bst" data-v="${n}|${z.id}" style="flex:0">✏️ Badlein</button></div>`).join('')});
  let balls='';if(inn){let last=-1;inn.balls.forEach((x,n)=>{if(x.ov!==last){last=x.ov;balls+=`<div class="m" style="margin-top:8px;width:100%">Over ${x.ov+1} - ${e(PN(inn.bowl,x.w))}</div>`}balls+=`<button class="b ${x.wk?'d':'s'}" data-a="eb" data-v="${ii}|${n}" style="min-width:46px">${lbl(x)}</button>`})}
  return `<div class="card" style="border:2px solid var(--g)"><div class="row"><h2 style="margin:0;flex:3">✏️ Match ${m.no} - Edit</h2><button class="b s sm" data-a="hb" style="flex:0">← History</button></div><div class="m">${m.date} · ${m.overs} overs/side${m.venue?' · '+e(m.venue):''}</div><div class="win">${e(m.result||'')}</div><div class="m">Yahan koi undo/redo nahi - har cheez seedhi theek hoti hai aur foran save hoti hai. Edit log neeche likha jata hai.</div></div>`
- +sec('🏆 1) Result badlein',`<div class="m">Abhi: <b>${e(m.result||'')}</b>${m.man?' <span class="chip">captain ka faisla</span>':''}</div><div class="m">Scores ke hisaab se banta: ${e(auto)}</div><button class="b s sm" data-a="er" data-v="a">${a} jeeta</button><button class="b s sm" data-a="er" data-v="b">${b} jeeta</button><button class="b s sm" data-a="er" data-v="t">Match Tied</button>${m.man?'<button class="b g sm" data-a="er" data-v="auto">Auto (scores se)</button>':''}`,true)
+ +sec('🏆 1) Result badlein',`<div class="m">Abhi: <b>${e(m.result||'')}</b>${m.man?' <span class="chip">captain ka faisla</span>':''}</div><div class="m">Scores ke hisaab se banta: ${e(auto)}</div><button class="b s sm" data-a="er" data-v="a">${a} jeeta</button><button class="b s sm" data-a="er" data-v="b">${b} jeeta</button><button class="b s sm" data-a="er" data-v="t">Match Tied</button>${m.man?'<button class="b g sm" data-a="er" data-v="auto">Auto (scores se)</button>':''}${soCan(m)?`<button class="b g sm" data-a="so" data-v="${m.id}">⚡ Super Over</button>`:''}`,true)
  +sec('📊 2) Dono innings ka summary',sc(m),false)
  +sec('🔁 3) Credit transfer',`<div class="m">Galti se kisi aur ke naam chali gayi batting/bowling - poora ya kuch specific balls, kisi bhi player se kisi bhi player ko.</div><button class="b g wide" data-a="erx">🔁 Credit Reassign karein (poora ya partial)</button>`,false)
  +sec('🚦 4) Out / Retired / Not out theek karein',`<div class="m">Koi banda out hua tha magar retire likh diya (ya ulta) - batter chun kar sahi status daalo. Out ka type aur fielder bhi yahin badal sakte hain.</div>${outs}`,true)
@@ -1447,6 +1447,25 @@ A.bsa=v=>{const[ii,pid]=v.split('|'),m=db.matches.find(x=>x.id===ctx.mid),inn=m.
  if(st==='out'){const x=inn.balls[+$('#bb').value];x.wk=$('#bt').value;x.out=pid;x.f=$('#bf').value||null;inn.out.push(pid)}else if(st==='retired')inn.ret.push(pid);
  recalc(m);elog(m,`Innings ${+ii+1}: ${PN(inn.bat,pid)} - ${before} -> ${st==='out'?'out':st==='retired'?'retired':'not out'}`);X();R()};
 A.er=v=>{const m=db.matches.find(x=>x.id===ctx.mid),o=m.result;if(v==='auto')delete m.man;else m.man=v;recalc(m);elog(m,`Result: "${o}" -> "${m.result}"`);R()};
+/* ===== v143 SUPER OVER (tied match ke liye) ===== */
+const soCan=m=>!!m&&m.status==='completed'&&(m.inns||[]).length===2&&!m.man&&(m.so||m.inns[0].runs===m.inns[1].runs);
+const soOrd=m=>{const f=m.inns[1].bat;return[f,f===m.a?m.b:m.a]};
+function soTxt(m){const so=m.so;if(!so)return'';const[f,s]=so.ord;return `${T(f).name} ${so.r[f].runs}/${so.r[f].wk} - ${T(s).name} ${so.r[s].runs}/${so.r[s].wk}`}
+function soHtml(m){const so=m.so;if(!so||!so.r)return'';return `<div class="card sci" style="background:rgba(232,178,58,.10);border-color:#e8b23a"><h3 class="sct">⚡ Super Over</h3>`+so.ord.map((t,i)=>{const r=so.r[t]||{};return `<div style="margin:4px 0"><b style="color:${T(t).color}">${i?'2nd':'1st'} bat — ${e(T(t).name)}: ${r.runs}/${r.wk}</b>${r.bat?`<div class="m">Batters: ${e(r.bat)}</div>`:''}${r.bowl?`<div class="m">Bowler (${e(T(i?so.ord[0]:so.ord[1]).name)}): ${e(r.bowl)}</div>`:''}</div>`}).join('')+`<div class="win" style="margin-top:6px">${e(so.w?T(so.w).name+' won by Super Over':'')}</div></div>`}
+{const _sc=sc;sc=function(m){return _sc(m)+soHtml(m)}}
+{const _ml=mlines;mlines=function(m){const o=_ml(m);if(m.so&&m.so.r){const[f,s]=m.so.ord,g=t=>{const r=m.so.r[t];return T(t).name+': '+r.runs+'/'+r.wk+(r.bat?' | Batters: '+r.bat:'')+(r.bowl?' | Bowler: '+r.bowl:'')};const i=o.findIndex(x=>/^# Edit History/.test(x)),a=['# Super Over',g(f),g(s),'Super Over result: '+(m.so.w?T(m.so.w).name+' won by Super Over':'-')];if(i<0)o.push(...a);else o.splice(i,0,...a)}return o}}
+{const _mc2=mcard;mcard=function(m){let h=_mc2(m);try{if(soCan(m))h=h.replace('<button class="b d sm" data-a="hdel"',`<button class="b sm" data-a="so" data-v="${m.id}">⚡ ${m.so?'Super Over edit':'Super Over'}</button><button class="b d sm" data-a="hdel"`)}catch(x){}return h}}
+A.so=id=>{const m=db.matches.find(x=>x.id===id);if(!m||!soCan(m))return msgBox('Super Over sirf tied (barabar) completed match par ho sakta hai.');
+ const[f,s]=soOrd(m),so=m.so,v=(t,k,d)=>so&&so.r&&so.r[t]&&so.r[t][k]!=null?so.r[t][k]:d;
+ const blk=(t,i)=>`<div class="card"><b>${i?'2nd':'1st'} batting: ${e(T(t).name)}</b><div class="row"><div><label>Runs</label><input id="sr${i}" type="number" min="0" inputmode="numeric" value="${v(t,'runs','')}"></div><div><label>Wickets</label><input id="sw${i}" type="number" min="0" max="10" inputmode="numeric" value="${v(t,'wk',0)}"></div></div><label>Batters (optional, jaise: Ali 8, Usman 4)</label><input id="sb${i}" value="${e(v(t,'bat',''))}"><label>Bowler jis ne ye over kiya (optional, jaise: Ahmed 1/6)</label><input id="sl${i}" value="${e(v(t,'bowl',''))}"></div>`;
+ const o=dlg(`<div style="font-size:1.05rem;font-weight:800;margin-bottom:6px">⚡ Super Over — Match ${m.no||''}</div><div class="m">Match tied tha. Jis team ne match me 2nd batting ki wo Super Over me pehle batting karti hai. Dono teams ka score daalo.</div>${blk(f,0)}${blk(s,1)}<label>Agar Super Over bhi barabar ho to winner (boundary count / captain)</label><select id="sws"><option value="">— auto (zyada runs) —</option><option value="${f}" ${so&&so.w===f?'selected':''}>${e(T(f).name)}</option><option value="${s}" ${so&&so.w===s?'selected':''}>${e(T(s).name)}</option></select><div class="row" style="margin-top:8px"><button class="b s" id="sx">Cancel</button>${so?'<button class="b d" id="sd">🗑 Hatao</button>':''}<button class="b g" id="sv">💾 Save</button></div>`);
+ o.querySelector('#sx').onclick=()=>o.remove();
+ if(so)o.querySelector('#sd').onclick=()=>{o.remove();delete m.so;elog(m,'Super Over hata diya');recalc(m);R()};
+ o.querySelector('#sv').onclick=()=>{const g=i=>o.querySelector('#'+i).value,r0=parseInt(g('sr0'),10),r1=parseInt(g('sr1'),10),w0=parseInt(g('sw0'),10)||0,w1=parseInt(g('sw1'),10)||0;
+  if(isNaN(r0)||isNaN(r1)||r0<0||r1<0)return msgBox('Dono teams ke runs daalo.');
+  let w=r0>r1?f:r1>r0?s:g('sws');if(!w)return msgBox('Super Over bhi barabar hai — neeche se winner chuno.');
+  m.so={ord:[f,s],r:{[f]:{runs:r0,wk:w0,bat:g('sb0').trim(),bowl:g('sl0').trim()},[s]:{runs:r1,wk:w1,bat:g('sb1').trim(),bowl:g('sl1').trim()}},w};
+  elog(m,'Super Over: '+soTxt(m)+' -> '+T(w).name);recalc(m);o.remove();R()}};
 A.es=()=>{const m=db.matches.find(x=>x.id===ctx.mid),o=+$('#eo').value;if(!(o>0)||o*6<Math.max(...m.inns.map(i=>i.lb)))return msgBox('Overs mojooda khele hue balls se kam nahi ho sakte.');
  m.overs=o;m.venue=$('#ev').value.trim();m.date=$('#ed2').value||m.date;elog(m,'Settings badli: '+o+' ov, '+(m.venue||'-')+', '+m.date);R()};
 A.eb=v=>{const[i,n]=v.split('|'),m=db.matches.find(x=>x.id===ctx.mid),x=m.inns[i].balls[n];
@@ -2623,6 +2642,20 @@ const ECS_PK = {
 function ecsThemeChip(th, i, cur){
   return `<button type="button" class="pth ${i===cur?'on':''}" data-i="${i}" style="flex:0 0 auto;padding:6px 10px;border-radius:10px;border:2px solid ${i===cur?'#ffd45f':'#3d6a9e'};background:linear-gradient(120deg,${th.sw[0]},${th.sw[1]});color:${th.dark?'#fff':'#10243a'};font:700 .72rem inherit;white-space:nowrap;">${th.name}</button>`;
 }
+/* v143: poster default themes per kind (change karne tak wahi rahe, auto-rotate nahi) */
+const ECS_DEF_THEME = {team:'mint',teams:'mint',quota:'clean',qmatch:'clean',finance:'clean',financeAll:'clean',entrypay:'clean',entrypayall:'clean',scorecard:'mint',summary:'mint',paused:'mint'};
+function ecsInitTheme(kind){
+  try{
+    const pk = root.pkTheme;
+    if(pk && typeof pk[kind]==='number' && ECS_THEMES[pk[kind]]) return pk[kind];
+    const id = ECS_DEF_THEME[kind] || 'mint';
+    let ix = ECS_THEMES.findIndex(t=>t.id===id); if(ix<0) ix = 0; return ix;
+  }catch(e){ return 0; }
+}
+function ecsRememberTheme(kind,i){
+  try{ const m = Object.assign({}, root.pkTheme||{}); m[kind||'x'] = i; root.pkTheme = m; }catch(e){}
+}
+
 async function ecsPosterOpen(spec){
   const K = ECS_PK[spec.kind]; if(!K){ alert('Poster type nahi mili.'); return; }
   const ov = el(`<div class="modal-overlay"><div class="modal" style="max-width:560px;"><h3 style="margin:0 0 6px;">🖼️ Poster</h3>
@@ -2637,12 +2670,12 @@ async function ecsPosterOpen(spec){
   try{
     let d = await K.data(spec);
     if(!d){ if(ov.parentNode) document.body.removeChild(ov); return; }
-    let lv = Math.min(root.posterLay||0, ((K.lay||[]).length||1)-1); let cur = (((root.posterTheme==null?-1:root.posterTheme)+1) % ECS_THEMES.length); let seq = 0, pngUrl = null;
+    let lv = Math.min(root.posterLay||0, ((K.lay||[]).length||1)-1); let cur = ecsInitTheme(spec&&spec.kind); let seq = 0, pngUrl = null;
     const bI = ov.querySelector('#pdlI'), bP = ov.querySelector('#pdlP'), bR = ov.querySelector('#prnd');
     const fn = String(K.file(d)||'RSL_Poster').replace(/\W+/g,'_');
     let jpg = null, cvH = 0, cvW = 0;
     const draw = async (i)=>{
-      const my = ++seq; cur = i; root.posterTheme = i; try{ saveState(); }catch(e){}
+      const my = ++seq; cur = i; root.posterTheme = i; ecsRememberTheme(spec&&spec.kind,i); try{ saveState(); }catch(e){}
       bI.disabled = bP.disabled = bR.disabled = true;
       const bar = ov.querySelector('#pthr'); bar.innerHTML = ECS_THEMES.map((t,k)=>ecsThemeChip(t,k,cur)).join('');
       bar.querySelectorAll('.pth').forEach(b=> b.onclick = ()=> draw(+b.dataset.i)); try{ bar.querySelector('.on').scrollIntoView({inline:'center',block:'nearest'}); }catch(e){}
@@ -3546,7 +3579,7 @@ async function ecsPosterOpen(spec){
     const dataP = async()=>{ const x = await K.data(spec); if(x && x.groups) await ecsHeroPhotos(x); return x; };
     let d = await dataP(); if(!d){ kill(); return; }
     const NT = ECS_THEMES.length, LY = K.lay||[];
-    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ((root.posterTheme==null?-1:root.posterTheme)+1) % NT, seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
+    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ecsInitTheme(spec&&spec.kind), seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
     const bI = ov.querySelector('#pdlI'), bP = ov.querySelector('#pdlP'), bR = ov.querySelector('#prnd'), fn = String(K.file(d)||'RSL_Poster').replace(/\W+/g,'_');
     const SH = {auto:'Original (jaisa bana)', p45:'Portrait (tall 4:5)', story:'Portrait Story (9:16)', sq:'Square (1:1)', land:'Landscape (wide 16:9)'}, QL = {'0.67':'Small', '1':'Standard', '1.5':'Large (HD)'};
     const ctl = ov.querySelector('#pctl');
@@ -3577,7 +3610,7 @@ async function ecsPosterOpen(spec){
       return o;
     };
     const draw = async (i)=>{
-      const my = ++seq; cur = i; root.posterTheme = i; try{ saveState(); }catch(e){}
+      const my = ++seq; cur = i; root.posterTheme = i; ecsRememberTheme(spec&&spec.kind,i); try{ saveState(); }catch(e){}
       bI.disabled = bP.disabled = bR.disabled = true;
       const sl = ov.querySelector('#pslots'); let SN = []; try{ SN = K.slots ? K.slots(d) : []; }catch(e){} sl.innerHTML = ''; ecsSlotUI(sl, SN, async()=>{ d = await dataP() || d; draw(cur); });
       await new Promise(r=>setTimeout(r,15));
@@ -4045,7 +4078,7 @@ async function ecsPosterOpen(spec){
     const dataP = async()=>{ const x = await K.data(spec); if(x && x.groups) await ecsHeroPhotos(x); return x; };
     let d = await dataP(); if(!d){ kill(); return; }
     const NT = ECS_THEMES.length, LY = K.lay||[];
-    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ((root.posterTheme==null?-1:root.posterTheme)+1) % NT, seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
+    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ecsInitTheme(spec&&spec.kind), seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
     const bI = ov.querySelector('#pdlI'), bP = ov.querySelector('#pdlP'), bR = ov.querySelector('#prnd'), fn = String(K.file(d)||'RSL_Poster').replace(/\W+/g,'_'), ctl = ov.querySelector('#pctl');
     const row = (id,label,opts,val,nxt)=>`<div style="margin:6px 0;"><div class="muted" style="font-size:.74rem;">${label}</div><div class="row" style="flex-wrap:nowrap;"><select id="${id}" style="flex:1;min-width:0;">${opts.map((o,i)=>`<option value="${i}" ${i===val?'selected':''}>${ecsEsc(o)}</option>`).join('')}</select>${nxt?`<button class="btn secondary small" data-p="${id}" style="flex:0">◀</button><button class="btn gold small" data-n="${id}" style="flex:0">Next ▶</button>`:''}</div></div>`;
     const build = ()=>{
@@ -4072,7 +4105,7 @@ async function ecsPosterOpen(spec){
     bgx.onclick = ()=>{ delete root.posterBg; saveState(); bgShow(); draw(cur); };
     ov.querySelector('#pai').onclick = ()=>{ const t = ecsAiText(spec, d, K, ECS_THEMES[cur], LY[lv]); const o2 = el(`<div class="modal-overlay"><div class="modal" style="max-width:520px;"><h3 style="margin:0 0 6px;">🤖 AI Prompt (is poster ke liye)</h3><p class="muted" style="font-size:.78rem;">Ye poora text ChatGPT / Gemini jaise image AI mein paste karo aur players ki photos attach karo.</p><textarea id="aip" rows="12" style="width:100%;"></textarea><div class="row" style="margin-top:8px;"><button class="btn gold" id="aicp">📋 Copy karo</button><button class="btn secondary" id="aicl">Close</button></div></div></div>`); o2.querySelector('#aip').value = t; o2.querySelector('#aicl').onclick = ()=> document.body.removeChild(o2); o2.querySelector('#aicp').onclick = ()=>{ try{ navigator.clipboard.writeText(t); showToast('✅ Prompt copy ho gaya', true); }catch(e){ o2.querySelector('#aip').select(); } }; document.body.appendChild(o2); };
     const draw = async (i)=>{
-      const my = ++seq; cur = i; root.posterTheme = i; try{ saveState(); }catch(e){}
+      const my = ++seq; cur = i; root.posterTheme = i; ecsRememberTheme(spec&&spec.kind,i); try{ saveState(); }catch(e){}
       bI.disabled = bP.disabled = bR.disabled = true;
       const sl = ov.querySelector('#pslots'); let SN = []; try{ SN = K.slots ? K.slots(d) : []; }catch(e){} sl.innerHTML = ''; ecsSlotUI(sl, SN, async()=>{ d = await dataP() || d; draw(cur); });
       await ecsPreloadBg(); await new Promise(r=>setTimeout(r,15));
@@ -4410,7 +4443,7 @@ function ecsPosterPdfOpen(s){
 
 /* ===================== RSL <- ECS POSTER ENGINE : adapter ===================== */
 const ECS_BRAND={k:'RSL SCORING APP',f:'RSL Scoring App · Developed by Mujahid Aziz'};
-const PSK='rsl_pset',PLOCAL=['posterTheme','posterPat','posterLay','posterShape','posterScale','posterOri','posterSize','posterQ','photoFit','photoFrame','posterBgOn','posterCutout'];
+const PSK='rsl_pset',PLOCAL=['pkTheme','posterTheme','posterPat','posterLay','posterShape','posterScale','posterOri','posterSize','posterQ','photoFit','photoFrame','posterBgOn','posterCutout'];
 let _PL={};try{_PL=JSON.parse(localStorage.getItem(PSK)||'{}')||{}}catch(x){}
 const root=new Proxy({},{
  get(_,k){if(k==='playersReg')return db.reg;if(k==='teamsLib'||k==='seriesList'||k==='rules')return [];return PLOCAL.includes(k)?_PL[k]:(db.pset||{})[k]},
@@ -5617,7 +5650,7 @@ frow=function(c,f){
   if(c.type!=='ko'&&c.type!=='trik')g+=B('d','dfx',V,'🗑 Hata do') }
  else if(st==='live'){ main=B('g','go','play','🔴 Live match kholo'); g+=B('s','pmm',m.id,'🖼 Poster')+(f.b?B('s','shp',V,'📣 Share'):'') }
  else if(st==='paused'){ main=B('g','res',m.id,'⏯ Resume Match'); g+=B('s','pmm',m.id,'🖼 Match Poster')+(f.b?B('s','shp',V,'📣 Share'):'')+B('s','hpdf',m.id,'📄 Match PDF')+B('s','hx',m.id,'⬇ Match file') }
- else { g+=B('s','pmm',m.id,'🖼 Poster')+B('s','hpdf',m.id,'📄 Match PDF')+B('s','hx',m.id,'⬇ Export file')+(['ko','trik'].includes(c.type)&&!m.win?B('g','rp',V,'🔁 Tie - replay'):'') }
+ else { g+=B('s','pmm',m.id,'🖼 Poster')+B('s','hpdf',m.id,'📄 Match PDF')+B('s','hx',m.id,'⬇ Export file')+(soCan(m)?B('g','so',m.id,'⚡ Super Over'):'')+(['ko','trik'].includes(c.type)&&!m.win?B('g','rp',V,'🔁 Tie - replay'):'') }
  return `<div class="fxc ${st}"><div class="fxh"><b>${fno(c,f)?'#'+fno(c,f):'⚡'}</b><span class="fxb">${badge}</span></div><div class="fxv">${nm(ta)}<i>vs</i>${tb?nm(tb):'<i>BYE</i>'}</div>${meta.length?`<div class="fxm">${meta.join(' · ')}</div>`:''}${m&&st==='done'?`<div class="fxr">${e(m.result||'')}</div>`:''}${main?`<div class="fxp">${main}</div>`:''}${g?`<div class="fxg">${g}</div>`:''}</div>`};
 /* ===== FXC128 END ===== */
 

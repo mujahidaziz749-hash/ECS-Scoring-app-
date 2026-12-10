@@ -749,6 +749,7 @@ function defaultState(seriesNumber){
     absentPenaltyBat: 9,
     absentPenaltyBowl: 9,
     pen: { a3:true, a4:true, ent:true },
+    penHalfN: 4, penBlockN: 5,
     capBat: 18, capBowl: 18, minRetire: 9, minBowlers: 5,
     roundOff: { mode:'custom', unit:'balls', value:4 },
 
@@ -2103,6 +2104,13 @@ function baseQuotaFor(teamKey, pid, kind){
    a3  : series ke 3 (ya zyada) matches mein absent -> quota half
    a4  : 4 (ya zyada) matches mein absent -> batting/bowling mein block, sirf akhir mein batting
    ent : monthly entry nahi mili (unpaid) -> quota half */
+function penN(sr){
+  const x = sr || state || {}; const tm = Number(x.totalMatches)||8;
+  let h = Number(x.penHalfN), b = Number(x.penBlockN);
+  if(!(h>=1)) h = tm>=8 ? 4 : 3;
+  if(!(b>=1)) b = h+1;
+  return {half:Math.round(h), block:Math.round(b)};
+}
 function penCfg(sr){ const x = sr || state; return Object.assign({a3:false, a4:false, ent:false}, (x && x.pen) || {}); }
 function penAbsCount(teamKey, pid, sr){
   const x = sr || state; let n = 0;
@@ -2122,18 +2130,18 @@ function penEntryUnpaid(teamKey, pid){
 function penHalf(teamKey, pid){
   if(!state || isStandardMode()) return false;
   const c = penCfg();
-  if(c.a3 && penAbsCount(teamKey, pid) >= 3) return true;
+  if(c.a3 && penAbsCount(teamKey, pid) >= penN().half) return true;
   if(c.ent && penEntryUnpaid(teamKey, pid)) return true;
   return false;
 }
 function penBlocked(teamKey, pid){
   if(!state || isStandardMode()) return false;
   const c = penCfg();
-  return !!(c.a4 && penAbsCount(teamKey, pid) >= 4);
+  return !!(c.a4 && penAbsCount(teamKey, pid) >= penN().block);
 }
 function penReason(teamKey, pid){
   const c = penCfg(), r = [];
-  if(c.a3 && penAbsCount(teamKey,pid)>=3) r.push('3+ matches absent');
+  if(c.a3 && penAbsCount(teamKey,pid)>=penN().half) r.push(penN().half+'+ matches absent');
   if(c.ent && penEntryUnpaid(teamKey,pid)) r.push('entry unpaid');
   return r.join(' + ');
 }
@@ -3536,6 +3544,27 @@ function renderSetup(){
 function knownPlayersSorted(){
   return (root.knownPlayers||[]).slice().sort((a,b)=> (b.count-a.count) || a.name.localeCompare(b.name));
 }
+/* v143: naam badalne par har jagah (players list, entry members, teams library, saari series, suggestions) naya naam */
+function ecsRenameEverywhere(oldN, newN){
+  const done = [];
+  try{
+    const ko = _rk(oldN), kn = _rk(newN); if(!ko || !kn || ko===kn) return {msg:''};
+    if(root.playersReg){
+      const r = root.playersReg.find(x=>_rk(x.name)===ko), clash = root.playersReg.find(x=>_rk(x.name)===kn);
+      if(r && !clash){ r.name = newN; done.push('profile'); }
+      else if(r && clash && r!==clash){ /* naya naam pehle se profile me hai — purani extra profile hata do taake double na ho */ root.playersReg = root.playersReg.filter(x=>x!==r); done.push('profile merge'); }
+    }
+    try{ const f = ensureFinance(); if(f && f.members){
+      const m = f.members.find(x=>_rk(x.name)===ko), clash = f.members.find(x=>_rk(x.name)===kn);
+      if(m && !clash){ m.name = newN; done.push('entry member'); }
+    } }catch(e){}
+    (root.teamsLib||[]).forEach(tm=>(tm.players||[]).forEach(p=>{ if(_rk(p.name)===ko){ p.name = newN; } }));
+    (root.seriesList||[]).forEach(sr=>['A','B'].forEach(k=>{ const tt = sr.teams&&sr.teams[k]; ((tt&&tt.players)||[]).forEach(p=>{ if(_rk(p.name)===ko){ p.name = newN; } }); }));
+    if(root.knownPlayers){ const kp = root.knownPlayers.find(x=>_rk(x.name)===ko); if(kp){ if(root.knownPlayers.some(x=>_rk(x.name)===kn)) root.knownPlayers = root.knownPlayers.filter(x=>x!==kp); else kp.name = newN; } }
+    try{ _quotaUsageCache = null; }catch(e){}
+  }catch(e){ console.warn('rename', e); }
+  return {msg: '✅ Naam har jagah badal gaya'+(done.length?' ('+done.join(', ')+')':'')};
+}
 function recordKnownPlayer(name){
   if(!root.knownPlayers) root.knownPlayers = [];
   const existing = root.knownPlayers.find(k=>k.name.trim().toLowerCase()===name.trim().toLowerCase());
@@ -3902,8 +3931,14 @@ function openSquadManagerModal(){
             ${t.captainId===p.id?'<span class="tag">C</span> ':''}${fp.hasData?`${fp.balls}b batted · ${fp.bowled}b bowled`:'abhi koi record nahi'}${onField!=null?` <b style="color:var(--gold);">· abhi field par</b>`:''}${isUnassignedInFixedMode(tk,p.id)?` <b style="color:var(--warn);">· fixed quota assign nahi hui</b>`:''}
           </div>
         </div>`);
+        let _prevNm = p.name;
         row.querySelector('.sqPName').oninput = e=>{ p.name = e.target.value; saveState(); };
-        row.querySelector('.sqPName').onchange = e=>{ recordKnownPlayer(e.target.value); logSquadChange("rename", `Player ka naam "${e.target.value}" kar diya gaya.`); saveState(); };
+        row.querySelector('.sqPName').onchange = e=>{
+          const nn = String(e.target.value||'').trim();
+          if(!nn){ p.name = _prevNm; e.target.value = _prevNm; saveState(); return; }
+          p.name = nn; e.target.value = nn;
+          if(_prevNm && _rk(_prevNm)!==_rk(nn)){ const r = ecsRenameEverywhere(_prevNm, nn); if(r && r.msg) showToast(r.msg, true); }
+          recordKnownPlayer(nn); logSquadChange("rename", `Player ka naam "${_prevNm}" se "${nn}" kar diya gaya.`); _prevNm = nn; saveState(); };
         row.querySelector('.sqXfer').onclick = ()=>{
           openActionMenu(`${p.name} → ${state.teams[oth].name}`, [
             { label:`✅ Transfer karein — quota SAATH le jayein (recommended)`, onClick:()=>{
@@ -4638,6 +4673,7 @@ function ecsDirect2nd(w, battingFirst, bowlFirst, go){
 
 /* ---- MANUAL / BACKFILL MATCH ENTRY (for matches already played elsewhere) ---- */
 function computeManualResultText(m){
+  if(m.so && m.so.w) return soResultText(m);
   const rA = m.manualScore.A.runs, rB = m.manualScore.B.runs;
   const tA = state.teams.A.name, tB = state.teams.B.name;
   if(rA>rB) return `${tA} won by ${rA-rB} run${rA-rB===1?'':'s'}`;
@@ -5576,14 +5612,14 @@ function renderPickBatters(matchIdx, innIdx){
       if(usedIds.includes(r.p.id)) return;
       const have = Math.min(r.dayLeft, r.plainRemaining);
       const b = el(`<button class="choice-btn" style="border-color:#c0392b;cursor:default;">${r.p.name} <span class="tag" style="background:#c0392b;color:#fff;">⛔ PENALTY — AKHIR MEIN</span>
-        <span class="meta">4+ matches absent — baaki sab ke baad hi batting. Left: ${realLeftTxt(r.plainRemaining, have)} · ${careerLine(r.p.id)}</span>
+        <span class="meta">${penN().block}+ matches absent — baaki sab ke baad hi batting. Left: ${realLeftTxt(r.plainRemaining, have)} · ${careerLine(r.p.id)}</span>
       </button>`);
       list.appendChild(b);
       makeTappable(b, r.p.id, have, have>0?'fresh':'locked');
     });
   }
   if(seq.step<5 && seq.blockedRows && seq.blockedRows.length){
-    seq.blockedRows.forEach(r=> waitingItems_pen.push({ name:r.p.name, tag:'⛔ PENALTY', why:'4+ matches absent — sab se aakhir mein' }));
+    seq.blockedRows.forEach(r=> waitingItems_pen.push({ name:r.p.name, tag:'⛔ PENALTY', why:penN().block+'+ matches absent — sab se aakhir mein' }));
   }
 
   /* ---------- Jo abhi lock hain (agle steps ke liye) — v58: koi alag "ABHI LOCKED" box ya step
@@ -7479,7 +7515,52 @@ function computeBonusBreakdownForInnings(m, innIdx){
   return notes;
 }
 
-function matchWinnerKey(m){
+/* ===== v143 SUPER OVER (tied match ke liye) ===== */
+function soCanE(m){ return !!m && m.status==='completed' && (!!m.so || matchWinnerKey(m,true)==='tie'); }
+function soResultText(m){
+  const so = m.so, f = so.ord[0], s = so.ord[1];
+  return `${state.teams[so.w].name} won by Super Over (${state.teams[f].name} ${so.r[f].runs}/${so.r[f].wk} - ${state.teams[s].name} ${so.r[s].runs}/${so.r[s].wk})`;
+}
+function soCardHtml(m){
+  const so = m.so; if(!so || !so.r) return '';
+  const tn = k=>ecsEsc(state.teams[k].name);
+  return `<div class="card" style="background:rgba(232,178,58,.10);border:1px solid var(--gold);margin-top:10px;"><h3 style="margin:0 0 6px;">⚡ Super Over</h3>`+
+    so.ord.map((k,i)=>{ const r = so.r[k]||{}; const o = so.ord[i?0:1];
+      return `<div style="margin:4px 0;"><b>${i?'2nd':'1st'} bat — ${tn(k)}: ${r.runs}/${r.wk}</b>${r.bat?`<div class="muted" style="font-size:.76rem;">Batters: ${ecsEsc(r.bat)}</div>`:''}${r.bowl?`<div class="muted" style="font-size:.76rem;">Bowler (${tn(o)}): ${ecsEsc(r.bowl)}</div>`:''}</div>`; }).join('')+
+    `<div style="color:var(--gold);font-weight:700;margin-top:6px;">${tn(so.w)} won by Super Over</div></div>`;
+}
+function openSuperOverModal(m){
+  if(!soCanE(m)){ alert('Super Over sirf tied (barabar) completed match par ho sakta hai.'); return; }
+  const f = (m.innings && m.innings[1]) ? m.innings[1].battingTeam : 'B', s = f==='A'?'B':'A', so = m.so;
+  const v = (k,key,d)=> so && so.r && so.r[k] && so.r[k][key]!=null ? so.r[k][key] : d;
+  const blk = (k,i)=>`<div class="card" style="margin:8px 0;"><b>${i?'2nd':'1st'} batting: ${ecsEsc(state.teams[k].name)}</b>
+    <div class="grid2"><div><label>Runs</label><input type="number" id="sr${i}" min="0" inputmode="numeric" value="${v(k,'runs','')}"></div><div><label>Wickets</label><input type="number" id="sw${i}" min="0" max="10" inputmode="numeric" value="${v(k,'wk',0)}"></div></div>
+    <label>Batters (optional, jaise: Ali 8, Usman 4)</label><input id="sb${i}" value="${ecsEsc(v(k,'bat',''))}">
+    <label>Bowler jis ne ye over kiya (optional, jaise: Ahmed 1/6)</label><input id="sl${i}" value="${ecsEsc(v(k,'bowl',''))}"></div>`;
+  const ov = el(`<div class="modal-overlay"><div class="modal"><h3 style="margin-top:0;">⚡ Super Over — Match ${m.number}</h3>
+    <p class="muted" style="font-size:.76rem;">Match tied tha. Jis team ne match me 2nd batting ki wo Super Over me pehle batting karti hai. Dono teams ka score daalo.</p>
+    ${blk(f,0)}${blk(s,1)}
+    <label>Agar Super Over bhi barabar ho to winner (boundary count / captain)</label>
+    <select id="sws"><option value="">— auto (zyada runs) —</option><option value="${f}" ${so&&so.w===f?'selected':''}>${ecsEsc(state.teams[f].name)}</option><option value="${s}" ${so&&so.w===s?'selected':''}>${ecsEsc(state.teams[s].name)}</option></select>
+    <div class="row" style="margin-top:10px;"><button class="btn secondary" id="sx">Cancel</button>${so?'<button class="btn danger" id="sd">🗑 Hatao</button>':''}<button class="btn gold" id="sv" style="flex:1">💾 Save</button></div></div></div>`);
+  const q = i=>ov.querySelector('#'+i);
+  q('sx').onclick = ()=> ov.remove();
+  if(so) q('sd').onclick = ()=>{ ov.remove(); delete m.so; m.resultText = m.manual ? (m.manualResult ? computeResultText(m) : computeManualResultText(m)) : computeResultText(m); try{ editLogAdd(m,'Super Over hata diya'); }catch(e){} _quotaUsageCache=null; saveState(); render(); };
+  q('sv').onclick = ()=>{
+    const r0 = parseInt(q('sr0').value,10), r1 = parseInt(q('sr1').value,10), w0 = parseInt(q('sw0').value,10)||0, w1 = parseInt(q('sw1').value,10)||0;
+    if(isNaN(r0)||isNaN(r1)||r0<0||r1<0){ alert('Dono teams ke runs daalein.'); return; }
+    const w = r0>r1 ? f : r1>r0 ? s : q('sws').value;
+    if(!w){ alert('Super Over bhi barabar hai — neeche se winner chunein.'); return; }
+    m.so = {ord:[f,s], r:{[f]:{runs:r0,wk:w0,bat:q('sb0').value.trim(),bowl:q('sl0').value.trim()},[s]:{runs:r1,wk:w1,bat:q('sb1').value.trim(),bowl:q('sl1').value.trim()}}, w};
+    m.resultText = computeResultText(m);
+    try{ editLogAdd(m,'Super Over: '+m.resultText); }catch(e){}
+    _quotaUsageCache = null; ov.remove(); saveState(); render();
+  };
+  document.body.appendChild(ov);
+}
+
+function matchWinnerKey(m, ignoreSo){
+  if(!ignoreSo && m.so && m.so.w) return m.so.w;
   if(m.manualResult) return m.manualResult.winner;
   if(m.manual){
     const a = m.manualScore.A.runs, b = m.manualScore.B.runs;
@@ -7688,6 +7769,7 @@ function renderSeriesStatusCard(){
 }
 
 function computeResultText(m){
+  if(m.so && m.so.w) return soResultText(m);
   if(m.manualResult){
     const w = m.manualResult.winner;
     let text = w==='tie' ? "Match tied (captain's decision)" : `${state.teams[w].name} won (captain's decision)`;
@@ -7981,6 +8063,11 @@ function renderInningsEndControls(matchIdx, innIdx){
       else { m.status = "completed"; m.resultText = resultText; trimUndoHistory(m); saveState(); render(); }
     };
     card.appendChild(btn);
+    if(!isEditMode && matchWinnerKey(m,true)==='tie' && !m.manualResult){
+      const sob = el(`<button class="btn secondary" style="margin-top:8px;">⚡ Match tied hai — Super Over khelo / entry karo</button>`);
+      sob.onclick = ()=>{ m.status = "completed"; m.resultText = resultText; trimUndoHistory(m); saveState(); openSuperOverModal(m); };
+      card.appendChild(sob);
+    }
   }
   card.appendChild(el(`<h3 style="margin-top:18px;">Ya captain khud result declare karein</h3>`));
   card.appendChild(el(`<p class="muted" style="font-size:0.76rem;margin-top:-6px;">Agar match poora khele bagair hi (kisi bhi wajah se) result decide karna ho — pehli ya doosri innings, kabhi bhi — is se points table turant update ho jayega.</p>`));
@@ -9291,6 +9378,7 @@ function buildMatchHistoryCard(m, opts){
           ${paused?'<button class="btn gold small" data-act="resume">▶ Resume this match</button>':''}
           <button class="btn secondary small" data-act="edit">✏️ Edit</button>
           <button class="btn gold small" data-act="pdf">🖨 Match PDF</button>${(paused||m.status==='completed')?'<button class="btn gold small" data-act="poster">🖼 Poster</button>':''}
+          ${soCanE(m)?`<button class="btn gold small" data-act="so">⚡ ${m.so?'Super Over edit':'Super Over'}</button>`:''}
           <button class="btn secondary small" data-act="expmatch">⬇ Export Match</button>
           <button class="btn danger small" data-act="del">🗑</button>
         </div>
@@ -9340,6 +9428,8 @@ function buildMatchHistoryCard(m, opts){
     const inn1 = m.innings[0], inn2 = m.innings[1];
     scWrap.innerHTML = (inn1?renderInningsScorecard(inn1, "1st Innings"):'') + (inn2? renderInningsScorecard(inn2, "2nd Innings") : '');
   }
+  if(m.so) scWrap.insertAdjacentHTML('beforeend', soCardHtml(m));
+  const _so = card.querySelector('[data-act="so"]'); if(_so) _so.onclick = ()=> openSuperOverModal(m);
   if(paused) card.querySelector('[data-act="resume"]').onclick = ()=> resumeMatch(matchIdx);
   card.querySelector('[data-act="pdf"]').onclick = ()=> exportMatchPdf(m);
   const _hp = card.querySelector('[data-act="poster"]'); if(_hp) _hp.onclick = ()=> ecsPosterMenu('Match Posters', ecsMatchPosterItems(state, m));
@@ -9758,7 +9848,7 @@ function importMembersFromTeams(){
   root.seriesList.forEach(s=>{
     ["A","B"].forEach(tk=>{
       ((s.teams && s.teams[tk]) ? s.teams[tk].players : []).forEach(p=>{
-        if(!financeMemberByName(p.name)){
+        if(!financeMemberByName(p.name) && !(f.removed||[]).includes(_rk(p.name))){
           f.members.push({ id: uid(), name: p.name.trim(), active: true, categoryId: null });
           added++;
         }
@@ -9911,6 +10001,7 @@ function renderFinance(){
     const n = prompt("Naye member ka naam:");
     if(!n || !n.trim()) return;
     if(financeMemberByName(n)){ alert("Ye naam pehle se members list mein hai."); return; }
+    if(f.removed) f.removed = f.removed.filter(k=>k!==_rk(n));
     const catList = f.categories.map((c,i)=>`${i+1}. ${c.name} (${fmtMoney(c.fee)})`).join("\n");
     const pick = f.categories.length ? prompt(`${n.trim()} kis category mein hai?\n${catList}\n\nNumber likhein (khali chhod dein agar abhi decide nahi):`) : null;
     let categoryId = null;
@@ -10075,7 +10166,7 @@ function openFinanceMembersModal(){
   const f = ensureFinance();
   const overlay = el(`<div class="modal-overlay"><div class="modal">
     <h3 style="margin-top:0;">🧑‍🤝‍🧑 Members</h3>
-    <p class="muted" style="font-size:0.74rem;">Inactive karne se member aaj se aage ke mahinon mein nahi ginega, magar purana record mehfooz rahega.</p>
+    <p class="muted" style="font-size:0.74rem;">🚫 Inactive = aage ke mahinon me nahi ginega (purana record rahega, wapas ↩️ ho sakta hai). 🗑️ Delete = permanent hat jata hai.</p>
     <div id="fmList" style="max-height:48vh;overflow-y:auto;margin:8px 0;"></div>
     <button class="btn secondary" id="fmClose" style="width:100%;">Close</button>
   </div></div>`);
@@ -10093,11 +10184,20 @@ function openFinanceMembersModal(){
         </select>
         <button class="btn secondary small" data-act="ren">✏️</button>
         <button class="btn secondary small" data-act="tog">${mm.active===false?'↩️':'🚫'}</button>
+        <button class="btn danger small" data-act="del" title="Permanent delete">🗑️</button>
       </div>`);
       row.querySelector('[data-act="cat"]').onchange = e=>{ mm.categoryId = e.target.value||null; saveState(); };
       row.querySelector('[data-act="ren"]').onclick = ()=>{
         const n = prompt("Naam badlein:", mm.name);
-        if(n && n.trim()){ mm.name = n.trim(); saveState(); draw(); }
+        if(n && n.trim()){ const old = mm.name; mm.name = n.trim(); try{ ecsRenameEverywhere(old, mm.name); mm.name = n.trim(); }catch(e){} saveState(); draw(); }
+      };
+      row.querySelector('[data-act="del"]').onclick = ()=>{
+        const paidN = (f.months||[]).filter(mo=>mo.paid && mo.paid[mm.id]).length;
+        if(!confirm(`"${mm.name}" ko members list se PERMANENT delete karein?\n\n`+(paidN?`⚠️ Iske ${paidN} mahino ka entry record bhi hat jayega (collection total badal sakta hai).\n\n`:'')+`Dobara chahiye to khud add karna hoga. (Team/squad me player par asar nahi.)`)) return;
+        f.members = f.members.filter(x=>x!==mm);
+        f.removed = (f.removed||[]).concat([_rk(mm.name)]);
+        (f.months||[]).forEach(mo=>{ if(mo.paid) delete mo.paid[mm.id]; });
+        saveState(); showToast('🗑️ Member delete ho gaya', true); draw();
       };
       row.querySelector('[data-act="tog"]').onclick = ()=>{ mm.active = (mm.active===false); saveState(); draw(); };
       list.appendChild(row);
@@ -11439,15 +11539,31 @@ function ecsMigrateDefaults(){
     if(!root || root.dflt142) return;
     root.dflt142 = 1;
     root.defaults = {capBat:18, capBowl:18, minRetire:9, minBowlers:5};
-    root.penDefaults = {pen:{a3:true,a4:true,ent:true}, bat:9, bowl:9};
+    root.penDefaults = {pen:{a3:true,a4:true,ent:true}, bat:9, bowl:9, halfN:4, blockN:5};
     root.penKeep = true;
   }catch(e){}
 }
+/* v143: current series ki saari settings ek click me naye series ka default */
+function ecsSaveAllDefaults(s){
+  const q = penN(s);
+  root.defaults = {
+    capBat:capBat(), capBowl:capBowl(), minRetire:minRetireCap(), minBowlers:minBowlersRequired(s.standardOvers),
+    totalMatches:s.totalMatches, standardOvers:s.standardOvers,
+    quotaMode:(s.quotaMode==='fixed'?'fixed':'auto'), roundOff:Object.assign({}, s.roundOff||{mode:'always',unit:'pct',value:60}),
+    standardMode:!!s.standardMode
+  };
+  root.penDefaults = { pen:Object.assign({}, penCfg(s)), bat:getAbsentPenaltyBalls('bat'), bowl:getAbsentPenaltyBalls('bowl'), halfN:q.half, blockN:q.block };
+  root.penKeep = true;
+  saveState();
+}
 function ecsDefaultsFor(ns){
   ecsMigrateDefaults();
-  try{ const pd = root.penDefaults; if(pd){ ns.pen = Object.assign({a3:false,a4:false,ent:false}, pd.pen||{}); if(typeof pd.bat==='number') ns.absentPenaltyBat = pd.bat; if(typeof pd.bowl==='number') ns.absentPenaltyBowl = pd.bowl; } }catch(e){}
+  try{ const pd = root.penDefaults; if(pd){ ns.pen = Object.assign({a3:false,a4:false,ent:false}, pd.pen||{}); if(typeof pd.bat==='number') ns.absentPenaltyBat = pd.bat; if(typeof pd.bowl==='number') ns.absentPenaltyBowl = pd.bowl; if(typeof pd.halfN==='number') ns.penHalfN = pd.halfN; if(typeof pd.blockN==='number') ns.penBlockN = pd.blockN; } }catch(e){}
   const d = root.defaults || {};
   ['capBat','capBowl','minRetire','minBowlers'].forEach(k=>{ if(typeof d[k]==='number') ns[k] = d[k]; });
+  if(d.quotaMode==='fixed'||d.quotaMode==='auto') ns.quotaMode = d.quotaMode;
+  if(d.roundOff && typeof d.roundOff==='object') ns.roundOff = Object.assign({}, d.roundOff);
+  if(typeof d.standardMode==='boolean') ns.standardMode = d.standardMode;
   ecsFixedFill(ns);
 }
 
@@ -11639,7 +11755,7 @@ function renderSetup(){
       };
     }
     if(ecsSub==='penalty'){
-      const pc = penCfg(s);
+      const pc = penCfg(s), pn = penN(s);
       const sw = (id,on,title,desc)=>`<label class="row" style="align-items:flex-start;gap:10px;cursor:pointer;margin:10px 0;"><input type="checkbox" id="${id}" ${on?'checked':''} style="margin-top:3px;width:18px;height:18px;flex-shrink:0;"><span style="font-size:.85rem;line-height:1.5;"><b>${title}</b><br><span class="muted" style="font-size:.76rem;">${desc}</span></span></label>`;
       const keep = !!root.penKeep;
       wrap.appendChild(el(`<div class="card"><h2>🚫 Penalty Setting</h2>
@@ -11649,10 +11765,12 @@ function renderSetup(){
         <div><label>🏏 Batting penalty (balls)</label><input type="number" id="apb" value="${getAbsentPenaltyBalls('bat')}" min="1" max="24"></div>
         <div><label>⚾ Bowling penalty (balls)</label><input type="number" id="apw" value="${getAbsentPenaltyBalls('bowl')}" min="1" max="24"></div></div>
         <p class="muted" style="font-size:.74rem;margin:6px 0 0;">Jo player is match me absent ho, uski batting aur bowling ki itni balls entry hoti hain (season quota se katti hain).</p>
-        <h3 style="margin:14px 0 0;">2️⃣ Series ke 3 matches me absent → half quota</h3>
-        ${sw('pA3',pc.a3,'ON / OFF','Series ke 3 (ya zyada) matches me jo player absent ho, uska batting + bowling quota khud half ho jata hai. OFF = normal.')}
-        <h3 style="margin:14px 0 0;">3️⃣ 4 matches me absent → block</h3>
-        ${sw('pA4',pc.a4,'ON / OFF','4 (ya zyada) matches me absent player batting aur bowling dono me block rehta hai. Batting sirf bilkul akhir me aati hai (jab baaki sab out ho jayen ya sab ka quota/overs ho chuke hon). Bowling nahi milegi.')}
+        <h3 style="margin:14px 0 0;">2️⃣ ${pn.half} matches me absent → half quota</h3>
+        <div style="max-width:220px;"><label>Kitne matches absent par half? (match no.)</label><input type="number" id="pHalfN" value="${pn.half}" min="1" max="30"></div>
+        ${sw('pA3',pc.a3,'ON / OFF',pn.half+' (ya zyada) matches me jo player absent ho, uska batting + bowling quota khud half ho jata hai. OFF = normal.')}
+        <h3 style="margin:14px 0 0;">3️⃣ ${pn.block} matches me absent → block</h3>
+        <div style="max-width:220px;"><label>Kitne matches absent par block? (match no.)</label><input type="number" id="pBlockN" value="${pn.block}" min="1" max="30"></div>
+        ${sw('pA4',pc.a4,'ON / OFF',pn.block+' (ya zyada) matches me absent player batting aur bowling dono me block rehta hai. Batting sirf bilkul akhir me aati hai (jab baaki sab out ho jayen ya sab ka quota/overs ho chuke hon). Bowling nahi milegi.')}
         <h3 style="margin:14px 0 0;">4️⃣ Monthly entry penalty</h3>
         ${sw('pEnt',pc.ent,'ON / OFF','Jis player ki is mahine ki Monthly Entry paid nahi (ya record me nahi), uska quota khud half ho jata hai. Entry paid hote hi wapas normal.')}
         <hr style="border:0;border-top:1px solid #ffffff22;margin:14px 0;">
@@ -11661,16 +11779,28 @@ function renderSetup(){
         <button class="btn gold small" id="pSaveDef">💾 Ye settings Default bana do</button>
         <button class="btn secondary small" id="pResetDef">↩ Default reset (sab OFF, 6/6)</button>
       </div>`));
-      const saveDef = ()=>{ root.penDefaults = { pen:Object.assign({}, penCfg(s)), bat:getAbsentPenaltyBalls('bat'), bowl:getAbsentPenaltyBalls('bowl') }; };
+      const saveDef = ()=>{ const q=penN(s); root.penDefaults = { pen:Object.assign({}, penCfg(s)), bat:getAbsentPenaltyBalls('bat'), bowl:getAbsentPenaltyBalls('bowl'), halfN:q.half, blockN:q.block }; };
       const upd = ()=>{ _quotaUsageCache = null; if(root.penKeep) saveDef(); saveState(); };
       const setP = (id,k)=> wrap.querySelector(id).onchange = e=>{ s.pen = Object.assign(penCfg(s), {[k]:e.target.checked}); upd(); showToast('✅ Penalty setting save', true); };
       setP('#pA3','a3'); setP('#pA4','a4'); setP('#pEnt','ent');
+      const setN = (id,k,lbl)=> wrap.querySelector(id).onchange = e=>{ const v = Math.max(1,Math.min(30,Math.round(Number(e.target.value))||1)); s[k]=v;
+        const q = penN(s); if(q.block<=q.half && k==='penHalfN') s.penBlockN = q.half+1; if(q.block<=q.half && k==='penBlockN') s.penHalfN = Math.max(1,q.block-1);
+        upd(); showToast('✅ '+lbl+' save', true); render(); };
+      setN('#pHalfN','penHalfN','Half threshold'); setN('#pBlockN','penBlockN','Block threshold');
       wrap.querySelector('#pKeep').onchange = e=>{ root.penKeep = e.target.checked; if(root.penKeep) saveDef(); saveState(); showToast(root.penKeep?'✅ Agli series me bhi yehi settings lagengi':'✅ Auto-keep OFF', true); };
       wrap.querySelector('#pSaveDef').onclick = ()=>{ saveDef(); saveState(); showToast('✅ Ye settings ab naye series ki default hain', true); };
       wrap.querySelector('#pResetDef').onclick = ()=>{ delete root.penDefaults; root.penKeep=false; saveState(); showToast('✅ Default reset', true); render(); };
       wrap.querySelector('#apb').onchange = e=>{ const v=Math.max(1,Math.round(Number(e.target.value))||6); s.absentPenaltyBat=v; upd(); showToast(`✅ Batting absent penalty: ${v} balls`, true); };
       wrap.querySelector('#apw').onchange = e=>{ const v=Math.max(1,Math.round(Number(e.target.value))||6); s.absentPenaltyBowl=v; upd(); showToast(`✅ Bowling absent penalty: ${v} balls`, true); };
-    }    return wrap;
+    }
+    if(ecsSub==='basics'||ecsSub==='mode'||ecsSub==='quota'||ecsSub==='penalty'){
+      const dc = el(`<div class="card" style="border:1px dashed var(--gold);"><h3 style="margin:0 0 4px;">📌 Saari settings Default</h3>
+        <p class="muted" style="font-size:.76rem;margin:0 0 8px;">Is series ki saari settings (matches, overs, caps, retire, bowlers, quota mode, round-off, standard mode, absent penalty, half/block matches, penalty ON/OFF) ek click me naye series ka default ban jayengi.</p>
+        <button class="btn gold" id="allDef" style="width:100%;">📌 Ye saari settings Default bana do</button></div>`);
+      dc.querySelector('#allDef').onclick = ()=>{ ecsSaveAllDefaults(s); showToast('✅ Ab har naya series in settings se shuru hoga', true); };
+      wrap.appendChild(dc);
+    }
+    return wrap;
   }
   const backLabel = kind==='tour' ? '← Tournament' : kind==='ind' ? '← Individual Matches' : '← Series Manager';
   wrap.appendChild(back(backLabel, ecsHubBack));
@@ -11970,7 +12100,7 @@ function renderSeriesMgr(){
   groups.forEach(g=> wrap.appendChild(ecsGroupCard(g)));
   return wrap;
 }
-function createNewSeries(){ ecsNewSeries = {name:'', type:'bi', total:8, overs:8, picks:['','','']}; ecsSub = null; activeTab = 'series'; render(); }
+function createNewSeries(){ const _d = root.defaults||{}; ecsNewSeries = {name:'', type:'bi', total:(typeof _d.totalMatches==='number'?_d.totalMatches:8), overs:(typeof _d.standardOvers==='number'?_d.standardOvers:8), picks:['','','']}; ecsSub = null; activeTab = 'series'; render(); }
 
 
 /* ================= PDFs (v86): Squad / Players list / Poster ================= */
@@ -13037,6 +13167,20 @@ const ECS_PK = {
 function ecsThemeChip(th, i, cur){
   return `<button type="button" class="pth ${i===cur?'on':''}" data-i="${i}" style="flex:0 0 auto;padding:6px 10px;border-radius:10px;border:2px solid ${i===cur?'#ffd45f':'#3d6a9e'};background:linear-gradient(120deg,${th.sw[0]},${th.sw[1]});color:${th.dark?'#fff':'#10243a'};font:700 .72rem inherit;white-space:nowrap;">${th.name}</button>`;
 }
+/* v143: poster default themes per kind (change karne tak wahi rahe, auto-rotate nahi) */
+const ECS_DEF_THEME = {team:'mint',teams:'mint',quota:'clean',qmatch:'clean',finance:'clean',financeAll:'clean',entrypay:'clean',entrypayall:'clean',scorecard:'mint',summary:'mint',paused:'mint'};
+function ecsInitTheme(kind){
+  try{
+    const pk = root.pkTheme;
+    if(pk && typeof pk[kind]==='number' && ECS_THEMES[pk[kind]]) return pk[kind];
+    const id = ECS_DEF_THEME[kind] || 'mint';
+    let ix = ECS_THEMES.findIndex(t=>t.id===id); if(ix<0) ix = 0; return ix;
+  }catch(e){ return 0; }
+}
+function ecsRememberTheme(kind,i){
+  try{ const m = Object.assign({}, root.pkTheme||{}); m[kind||'x'] = i; root.pkTheme = m; }catch(e){}
+}
+
 async function ecsPosterOpen(spec){
   const K = ECS_PK[spec.kind]; if(!K){ alert('Poster type nahi mili.'); return; }
   const ov = el(`<div class="modal-overlay"><div class="modal" style="max-width:560px;"><h3 style="margin:0 0 6px;">🖼️ Poster</h3>
@@ -13051,12 +13195,12 @@ async function ecsPosterOpen(spec){
   try{
     let d = await K.data(spec);
     if(!d){ if(ov.parentNode) document.body.removeChild(ov); return; }
-    let lv = Math.min(root.posterLay||0, ((K.lay||[]).length||1)-1); let cur = (((root.posterTheme==null?-1:root.posterTheme)+1) % ECS_THEMES.length); let seq = 0, pngUrl = null;
+    let lv = Math.min(root.posterLay||0, ((K.lay||[]).length||1)-1); let cur = ecsInitTheme(spec&&spec.kind); let seq = 0, pngUrl = null;
     const bI = ov.querySelector('#pdlI'), bP = ov.querySelector('#pdlP'), bR = ov.querySelector('#prnd');
     const fn = String(K.file(d)||'ECS_Poster').replace(/\W+/g,'_');
     let jpg = null, cvH = 0, cvW = 0;
     const draw = async (i)=>{
-      const my = ++seq; cur = i; root.posterTheme = i; try{ saveState(); }catch(e){}
+      const my = ++seq; cur = i; root.posterTheme = i; ecsRememberTheme(spec&&spec.kind,i); try{ saveState(); }catch(e){}
       bI.disabled = bP.disabled = bR.disabled = true;
       const bar = ov.querySelector('#pthr'); bar.innerHTML = ECS_THEMES.map((t,k)=>ecsThemeChip(t,k,cur)).join('');
       bar.querySelectorAll('.pth').forEach(b=> b.onclick = ()=> draw(+b.dataset.i)); try{ bar.querySelector('.on').scrollIntoView({inline:'center',block:'nearest'}); }catch(e){}
@@ -14149,7 +14293,7 @@ async function ecsPosterOpen(spec){
     const dataP = async()=>{ const x = await K.data(spec); if(x && x.groups) await ecsHeroPhotos(x); return x; };
     let d = await dataP(); if(!d){ kill(); return; }
     const NT = ECS_THEMES.length, LY = K.lay||[];
-    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ((root.posterTheme==null?-1:root.posterTheme)+1) % NT, seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
+    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ecsInitTheme(spec&&spec.kind), seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
     const bI = ov.querySelector('#pdlI'), bP = ov.querySelector('#pdlP'), bR = ov.querySelector('#prnd'), fn = String(K.file(d)||'ECS_Poster').replace(/\W+/g,'_');
     const SH = {auto:'Original (jaisa bana)', p45:'Portrait (tall 4:5)', story:'Portrait Story (9:16)', sq:'Square (1:1)', land:'Landscape (wide 16:9)'}, QL = {'0.67':'Small', '1':'Standard', '1.5':'Large (HD)'};
     const ctl = ov.querySelector('#pctl');
@@ -14180,7 +14324,7 @@ async function ecsPosterOpen(spec){
       return o;
     };
     const draw = async (i)=>{
-      const my = ++seq; cur = i; root.posterTheme = i; try{ saveState(); }catch(e){}
+      const my = ++seq; cur = i; root.posterTheme = i; ecsRememberTheme(spec&&spec.kind,i); try{ saveState(); }catch(e){}
       bI.disabled = bP.disabled = bR.disabled = true;
       const sl = ov.querySelector('#pslots'); let SN = []; try{ SN = K.slots ? K.slots(d) : []; }catch(e){} sl.innerHTML = ''; ecsSlotUI(sl, SN, async()=>{ d = await dataP() || d; draw(cur); });
       await new Promise(r=>setTimeout(r,15));
@@ -14953,7 +15097,7 @@ async function ecsPosterOpen(spec){
     const dataP = async()=>{ const x = await K.data(spec); if(x && x.groups) await ecsHeroPhotos(x); return x; };
     let d = await dataP(); if(!d){ kill(); return; }
     const NT = ECS_THEMES.length, LY = K.lay||[];
-    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ((root.posterTheme==null?-1:root.posterTheme)+1) % NT, seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
+    let lv = Math.min(root.posterLay||0, (LY.length||1)-1), cur = ecsInitTheme(spec&&spec.kind), seq = 0, pngUrl = null, jpg = null, cvW = 1, cvH = 1;
     const bI = ov.querySelector('#pdlI'), bP = ov.querySelector('#pdlP'), bR = ov.querySelector('#prnd'), fn = String(K.file(d)||'ECS_Poster').replace(/\W+/g,'_'), ctl = ov.querySelector('#pctl');
     const row = (id,label,opts,val,nxt)=>`<div style="margin:6px 0;"><div class="muted" style="font-size:.74rem;">${label}</div><div class="row" style="flex-wrap:nowrap;"><select id="${id}" style="flex:1;min-width:0;">${opts.map((o,i)=>`<option value="${i}" ${i===val?'selected':''}>${ecsEsc(o)}</option>`).join('')}</select>${nxt?`<button class="btn secondary small" data-p="${id}" style="flex:0">◀</button><button class="btn gold small" data-n="${id}" style="flex:0">Next ▶</button>`:''}</div></div>`;
     const build = ()=>{
@@ -14980,7 +15124,7 @@ async function ecsPosterOpen(spec){
     bgx.onclick = ()=>{ delete root.posterBg; saveState(); bgShow(); draw(cur); };
     ov.querySelector('#pai').onclick = ()=>{ const t = ecsAiText(spec, d, K, ECS_THEMES[cur], LY[lv]); const o2 = el(`<div class="modal-overlay"><div class="modal" style="max-width:520px;"><h3 style="margin:0 0 6px;">🤖 AI Prompt (is poster ke liye)</h3><p class="muted" style="font-size:.78rem;">Ye poora text ChatGPT / Gemini jaise image AI mein paste karo aur players ki photos attach karo.</p><textarea id="aip" rows="12" style="width:100%;"></textarea><div class="row" style="margin-top:8px;"><button class="btn gold" id="aicp">📋 Copy karo</button><button class="btn secondary" id="aicl">Close</button></div></div></div>`); o2.querySelector('#aip').value = t; o2.querySelector('#aicl').onclick = ()=> document.body.removeChild(o2); o2.querySelector('#aicp').onclick = ()=>{ try{ navigator.clipboard.writeText(t); showToast('✅ Prompt copy ho gaya', true); }catch(e){ o2.querySelector('#aip').select(); } }; document.body.appendChild(o2); };
     const draw = async (i)=>{
-      const my = ++seq; cur = i; root.posterTheme = i; try{ saveState(); }catch(e){}
+      const my = ++seq; cur = i; root.posterTheme = i; ecsRememberTheme(spec&&spec.kind,i); try{ saveState(); }catch(e){}
       bI.disabled = bP.disabled = bR.disabled = true; { const _b=ov.querySelector("#pshr"); if(_b) _b.disabled=true; }
       const sl = ov.querySelector('#pslots'); let SN = []; try{ SN = K.slots ? K.slots(d) : []; }catch(e){} sl.innerHTML = ''; ecsSlotUI(sl, SN, async()=>{ d = await dataP() || d; draw(cur); });
       await ecsPreloadBg(); await new Promise(r=>setTimeout(r,15));
@@ -15670,8 +15814,8 @@ function ecsSsBuild(s){
       { const pc=penCfg(s), oo=v=>v?'ON':'OFF';
         B.push({head:'PENALTY SETTINGS (ATTENDANCE & ENTRY)', icon:'⚠️', color:'#b3261e', items: std ? [p('Standard Cricket Mode ON hai — koi attendance / entry penalty lagu nahi.')] : [
           kv('Current match absent — batting', getAbsentPenaltyBalls('bat')+' balls', true), kv('Current match absent — bowling', getAbsentPenaltyBalls('bowl')+' balls', true),
-          kv('3+ matches absent → HALF quota', oo(pc.a3), pc.a3), p(pc.a3 ? 'Series ke 3 (ya zyada) matches mein absent player ka batting + bowling quota khud half ho jata hai.' : 'Is series mein ye penalty band hai.'),
-          kv('4+ matches absent → BLOCK', oo(pc.a4), pc.a4), p(pc.a4 ? 'Player batting + bowling dono mein block. Batting sirf bilkul akhir mein (jab baaki sab out ya quota khatam), bowling nahi milegi.' : 'Is series mein ye penalty band hai.'),
+          kv(penN(s).half+'+ matches absent → HALF quota', oo(pc.a3), pc.a3), p(pc.a3 ? 'Series ke '+penN(s).half+' (ya zyada) matches mein absent player ka batting + bowling quota khud half ho jata hai.' : 'Is series mein ye penalty band hai.'),
+          kv(penN(s).block+'+ matches absent → BLOCK', oo(pc.a4), pc.a4), p(pc.a4 ? 'Player batting + bowling dono mein block. Batting sirf bilkul akhir mein (jab baaki sab out ya quota khatam), bowling nahi milegi.' : 'Is series mein ye penalty band hai.'),
           kv('Monthly entry unpaid → HALF quota', oo(pc.ent), pc.ent), p(pc.ent ? 'Jis player ki is mahine ki Monthly Entry paid nahi, uska quota half. Paid hote hi wapas normal.' : 'Is series mein ye penalty band hai.'),
           p('• Captains ki zimmedari hai ke jin players ki entry jama hai unhein priority par khilayein.')]});
         const pe = window.ecsPenEvents ? window.ecsPenEvents(s) : [];
@@ -17501,8 +17645,8 @@ const fillRules = ()=>window.__v104rules(fillRules0());
       (s.matches||[]).forEach(m=>{ if(!m||m.status==='setup'||!m.attendance||!m.attendance[tk]) return;
         Object.keys(m.attendance[tk]).forEach(pid=>{ if(m.attendance[tk][pid]!==false) return;
           cnt[pid]=(cnt[pid]||0)+1; const pl=(T.players||[]).find(p=>p.id===pid), nm=pl?pl.name:pid;
-          if(cnt[pid]===3&&c.a3) out.push({t:m.date||'',m:m.number,team:T.name,name:nm,kind:'half',why:'Series ke 3 matches mein absent'});
-          if(cnt[pid]===4&&c.a4) out.push({t:m.date||'',m:m.number,team:T.name,name:nm,kind:'lock',why:'4 matches mein absent'}); }); }); });
+          if(cnt[pid]===penN(s).half&&c.a3) out.push({t:m.date||'',m:m.number,team:T.name,name:nm,kind:'half',why:'Series ke '+penN(s).half+' matches mein absent'});
+          if(cnt[pid]===penN(s).block&&c.a4) out.push({t:m.date||'',m:m.number,team:T.name,name:nm,kind:'lock',why:penN(s).block+' matches mein absent'}); }); }); });
     if(c.ent){ try{ withSeries(s,()=>{ const mk=monthKeyOf(); ['A','B'].forEach(tk=>(s.teams[tk].players||[]).forEach(pl=>{ if(penEntryUnpaid(tk,pl.id)) out.push({t:mk,m:0,team:s.teams[tk].name,name:pl.name,kind:'half',why:'Monthly entry paid nahi ('+mk+') - paid hote hi wapas normal',now:true}); })); }); }catch(e){} }
     return out;
   };
