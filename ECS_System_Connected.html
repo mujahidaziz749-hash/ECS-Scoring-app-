@@ -751,7 +751,7 @@ function defaultState(seriesNumber){
     pen: { a3:true, a4:true, ent:true },
     penHalfN: 4, penBlockN: 5,
     capBat: 18, capBowl: 18, minRetire: 9, minBowlers: 5,
-    roundOff: { mode:'custom', unit:'balls', value:4 },
+    roundOff: { batMin:12, batCap:true, bowlMin:1, bowlEnd:true },
 
     /* v67 — STANDARD CRICKET MODE. Jab true ho to poori quota/rotation engine (12-ball batting
        stint, 2-over bowling cap, bonus/special balls, absent-player penalty/deduction, forced
@@ -819,6 +819,7 @@ function defaultRuleset(){
     ["seq_bowling_order","BOWLING SEQUENCE (batting se BILKUL alag hai, ise mix na karein): (1) HARD RULE — ek bowler ek match mein max 2 overs (12 balls), kisi bhi soorat mein isse zyada nahi, na bonus se na special se. (2) Jis bowler ke paas poore over ke barabar ya us se zyada balls hain wo OPEN hai, seedha select ho sakta hai. (3) Jis bowler ke paas over se KAM balls bachi hain (magar zero nahi) wo bhi usi waqt select ho sakta hai — magar use sirf UTNI hi bonus/special milegi jitni uske over ka gap poora karne ke liye chahiye, poori 12 kabhi nahi; pehle bonus, warna special. (4) Jis bowler ki ek bhi ball nahi bachi (zero quota), usko bonus ya special TAB HI milti hai jab open bowlers, absent-cover aur over-gap wale bowlers (jo pichla over karne wale nahi) koi bhi available na hon; tab pehle bonus (agar pool mein poora over hai), warna seedha special. (5) 2-over hard limit poori ho chuki ho to bilkul lock hai.", "Bowling mein special balls ka maqsad sirf adhoore over ka gap bharna hai, kisi ko extra bowling dena nahi — is liye batting wala 12-ball stint model yahan lagu nahi hota."],
     ["seq_special_no_carryover","SPECIAL BALLS EXPIRE: special balls sirf usi ek unit ke liye jaari hoti hain jiske liye di gayi thin (bowler ka ek over, batsman ki ek 12-ball stint). Over ya stint khatam hote hi wo khatam — agle over/stint ke liye dobara available NAHI hotin. Pehle app galti se poora grant har naye over mein dobara gin leti thi, jis ki wajah se ek hi bowler ko baar baar wahi special balls milti rehti thin.", "Taake special balls ek reusable balance na ban jayein — ye sirf aik majboori ka patch hain, koi extra quota nahi."],
     ["seq_hard_match_cap","HARD PER-STINT CAP: bowling mein ek match mein max 12 balls (2 overs) — poori match ke liye lifetime cap, kabhi cross nahi hota. Batting mein har ALAG STINT (fresh, locked, ya recall — jab bhi player naye sirey se crease par aata hai) max 12 balls ka hota hai — absent-cover stint 6 balls ka. Bonus aur special is per-stint ceiling ko KABHI nahi barhate; unka kaam sirf ye hai ke jis stint ki quota kam pad rahi ho use poore 12 (ya poore over) tak pohancha dein. Iska sirf ek exception hai: last-man-standing.", "Fair rotation ki buniyad — koi bhi banda ek stint mein doosron se zyada nahi khel sakta, chahe uske paas kitni hi bonus balls kyun na ho — lekin recall se dobara aane par nayi stint apna nayi 12-ball mauqa lekar aati hai."],
+    ["roundoff_rule","ROUND-OFF RULE (v165): batsman kisi bhi ball par OUT ho to uske quota se kam az kam 12 balls katti hain (agar bowling team ke paas itni balls baqi hon, warna jitni baqi thin); 12 se zyada khela to asli balls. Retire / not-out par sirf asli balls. Bowler ne over ki 1 ball bhi ki ho to poora over katta hai (all out / chase par bhi). Ye numbers Series Basics me badle ja sakte hain."],
     ["retire_min_balls","RETIRE RULE: voluntary retire menu se tab hi ho sakta hai jab batsman apni stint ki kam az kam 50% balls (12 mein se 6) khel chuka ho. 6 balls se pehle retire sirf EMERGENCY se: wajah likhni zaroori, dono captains ki tasdeeq, ek innings mein sirf ek baar, us stint ki poori 12 balls player ki quota se katti hain, aur match report mein 'early retire' likha jata hai. OUT hone, overs khatam hone ya cap-decision par (stint khud poori) ye rule lagu nahi. Last man par koi limit nahi.","Kuch captain apne fresh players ko ek-ek ball khila kar retire karte jaate taake lock wale star players jaldi khul jayein — is loophole ko band karne ke liye."],
     ["bonus_bat_own_first","BATTING BONUS — pehle apni balls: kisi batter ko batting bonus TAB HI assign ho sakta hai jab uski apni season quota ki ek bhi ball na bachi ho. Agar 1 ball bhi bachi hai to pehle wo apni saari balls khelega aur retire hoga; jab sequence mein dobara uski baari aayegi (apni balls 0 hone ke baad) tab bonus assign ka option khud aayega. RECALL par bhi yehi hai — apni balls hain to sirf wohi; nahi hain to pehle bonus, aur bonus pool khali ho tabhi seedha special. Bonus aur special ka option kabhi ek saath nahi dikhta — bonus available ho to sirf bonus, warna seedha special. Bowling gap-fill mein bhi: pool poora gap bhar sake to bonus, warna (pool khali ya gap se kam) seedha special.", "Bonus sirf tab jab kisi ki apni quota mukammal consume ho chuki ho — taake koi apni balls bacha kar bonus par na khele, aur captain ko ek waqt mein ek hi saaf option mile."],
     ["quota_mode_fixed","QUOTA SYSTEM — do modes: (A) AUTO (default) — har player ka season target system khud nikalta hai: total projected overs × 6 ÷ team size, batting aur bowling dono barabar, aur har match ke asli overs ke sath khud adjust hota rehta hai. (B) FIXED — management series start par HAR player ko khud batting aur bowling ka apna season quota (balls mein) assign karti hai, aur dono alag ho sakte hain: jo sirf batsman hai usay batting zyada aur bowling kam, jo specialist bowler hai usay ulta. FIXED mode on hone par selection sequence, lock/unlock, bonus pool, stats aur PDF — sab usi assigned number par chalte hain. Mode Setup tab ke 'Quota System' se kabhi bhi badla ja sakta hai, aur assigned quota mehfooz rehti hai chahe beech mein AUTO on kar diya jaye. Agar kisi player ka quota assign na hua ho to us akele par AUTO wala formula lagta hai.", "Har banda ek jaisa nahi hota — kuch sirf batting karte hain, kuch sirf bowling. Management ko haq hona chahiye ke quota unki asal role ke hisaab se baante, magar system phir bhi usi quota ko sakhti se enforce kare."],
@@ -2188,19 +2189,27 @@ function ledgerBonusUpTo(tk, pid, kind, matchIdx){
   return sum;
 }
 /* v90 — ROUND-OFF setting (series basics) + innings-end partial over */
-function ecsRoundThreshold(){
+function ecsRO(){
   const ro = (state && state.roundOff) || {};
-  if(ro.mode==='off') return 99;
-  if(ro.mode!=='custom') return 1;               // default: pehle jaisa — adhoora over hamesha poora count
-  const v = Math.max(0, Number(ro.value)||0);
-  const th = ro.unit==='balls' ? Math.round(v) : Math.ceil(6*v/100 - 1e-9);
-  return Math.max(1, Math.min(6, th));
+  if(typeof ro.batMin!=='number'){   /* purani series: naya default (v165); purana OFF ho to OFF hi rahe */
+    return ro.mode==='off' ? {batMin:0,batCap:true,bowlMin:7,bowlEnd:false} : {batMin:12,batCap:true,bowlMin:1,bowlEnd:true};
+  }
+  return { batMin:Math.max(0,Math.round(ro.batMin)), batCap:ro.batCap!==false, bowlMin:Math.max(1,Math.min(7,Math.round(Number(ro.bowlMin)||1))), bowlEnd:ro.bowlEnd!==false };
+}
+function ecsRoundThreshold(){ const r = ecsRO(); return r.bowlMin>=7 ? 99 : Math.max(1,Math.min(6,r.bowlMin)); }
+/* v165: batsman OUT ho to kam az kam batMin balls katti hain (agar bowling team ke paas itni balls baqi hon),
+   batMin se zyada khele to asli balls. Retire / not-out par hamesha asli balls. remain = out ke waqt innings ki baqi balls. */
+function ecsBatCharge(actual, isOut, remain){
+  const r = ecsRO(); if(!isOut || r.batMin<=0 || actual>=r.batMin) return actual;
+  let target = r.batMin; if(r.batCap && typeof remain==='number') target = Math.min(target, Math.max(0, remain));
+  return Math.max(actual, target);
 }
 function ecsRoundBalls(n){ const r = n%6; if(!r) return n; return r>=ecsRoundThreshold() ? n-r+6 : n; }
 /* Innings khatam hone (all out / target chase / overs se pehle end) ki wajah se jo over adhoora reh gaya, uska
    bowler ka kasoor nahi — uski asli balls hi charge hongi. Return: {bowlerId: balls} */
 function ecsEndPartials(m, liveInn){
   const out = {}; if(m.manual) return out;
+  if(ecsRO().bowlEnd) return out;   /* v165: adhoora over innings-end par bhi poora (round-off) */
   (m.innings||[]).forEach(inn=>{
     if(!inn.balls || !inn.balls.length) return;
     const ended = inn.completed || m.status==='completed'; if(!ended) return;   // paused/chal raha over 'khatam' nahi maana jata
@@ -2290,7 +2299,9 @@ function ensureQuotaUsage(){
       }));
     } else {
       (m.innings||[]).forEach(inn=>{
+        let _lg = 0; const _tot = inn.overs ? inn.overs*6 : ((m.overs||0)*6);
         inn.balls.forEach(b=>{
+          const _before = _lg; if(b.isLegal) _lg++;
           // v72: wide AUR no-ball dono quota-ball nahi — no-ball ke runs batter ke naam rehte hain
           // magar ball uski quota se nahi katti (live dayBat mein bhi ye pehle se nahi ginti).
           if(b.extraType!=="wide" && b.extraType!=="noball"){
@@ -2302,6 +2313,7 @@ function ensureQuotaUsage(){
             const dismissedId = b.dismissedId || b.batterId;
             if(!battingActual[dismissedId]) battingActual[dismissedId] = {balls:0,isOut:false};
             battingActual[dismissedId].isOut = true;
+            battingActual[dismissedId].remain = _tot>0 ? Math.max(0,_tot-_before) : undefined;
           }
         });
       });
@@ -2348,7 +2360,7 @@ function ensureQuotaUsage(){
           exemptBonus[tk][pid] = (exemptBonus[tk][pid]||0) + exBonus;
           exemptDetail[matchIdx+':'+pid] = { bonus: exBonus, special: exOnly - exBonus };
         }
-        const batRec = { balls: Math.max(0, batRecRaw.balls - specialUsed.bat - exOnly), isOut: batRecRaw.isOut };
+        const batRec = { balls: Math.max(0, batRecRaw.balls - specialUsed.bat - exOnly), isOut: batRecRaw.isOut, remain: batRecRaw.remain };
         const bowlBalls = Math.max(0, (bowlingActual[pid] || 0) - specialUsed.bowl);
         const baseCeil = baseCeilingFor[tk][pid] || { bat: 0, bowl: 0 };
         const bonusAssignedTotal = (state.bonusAssigned && state.bonusAssigned[tk] && state.bonusAssigned[tk][pid]) || {bat:0,bowl:0};
@@ -2365,7 +2377,7 @@ function ensureQuotaUsage(){
 
         const batNormalPortion = Math.min(batRec.balls, normalCapThisMatch);
         const batBonusPortion = Math.max(0, batRec.balls - normalCapThisMatch);
-        let batNormalCharged = batRec.isOut ? ecsRoundBalls(batNormalPortion) : batNormalPortion;
+        let batNormalCharged = batRec.isOut ? ecsBatCharge(batNormalPortion, true, batRec.remain) : batNormalPortion;
         if(isAbsent) batNormalCharged = Math.max(getAbsentPenaltyBalls('bat'), batNormalCharged);
         const batNormalCapRemaining = Math.max(0, baseCeil.bat - runningNormalUsed[tk][pid].bat);
         batNormalCharged = Math.min(batNormalCharged, Math.max(batNormalPortion, batNormalCapRemaining));
@@ -7523,12 +7535,138 @@ function soResultText(m){
 }
 function soCardHtml(m){
   const so = m.so; if(!so || !so.r) return '';
+  if(so.inn){
+    const tn = k=>ecsEsc(state.teams[k].name); const A = soSim(so.inn[0]); const B = soSim(so.inn[1], A.runs+1);
+    const blk = (i,sim)=>{ const bt=so.ord[i], bw=so.ord[i?0:1], inn=so.inn[i]; if(!inn.open) return '';
+      const rows = Object.keys(sim.bats).map(id=>{ const b=sim.bats[id]; return `<tr><td>${ecsEsc(playerName(bt,id))}</td><td style="text-align:right"><b>${b.r}</b> (${b.b})</td><td style="text-align:right">${b.f}x4 ${b.s}x6</td><td>${b.out?'out':'not out'}</td></tr>`; }).join('');
+      return `<div style="margin:6px 0;"><b>${i?'2nd':'1st'} bat — ${tn(bt)}: ${sim.runs}/${sim.wk}</b> (${Math.floor(sim.legal/6)}.${sim.legal%6} ov)<table style="width:100%;font-size:.8rem;">${rows}</table><div class="muted" style="font-size:.76rem;">Bowler (${tn(bw)}): ${ecsEsc(playerName(bw,inn.bowler))} ${Math.floor(sim.bowl.legal/6)}.${sim.bowl.legal%6}-${sim.bowl.r}-${sim.bowl.w} · Extras ${sim.extras}</div><div>${sim.seq.map(x=>`<span style="display:inline-block;min-width:22px;text-align:center;margin:1px;padding:2px 5px;border-radius:10px;font-weight:700;background:${x.k==='w'?'#d64545':x.k==='b'?'#2e9e5b':x.k==='x'?'#c98a1a':'#34425a'};color:#fff;">${x.t}</span>`).join('')}</div></div>`; };
+    return `<div class="card" style="background:rgba(232,178,58,.10);border:1px solid var(--gold);margin-top:10px;"><h3 style="margin:0 0 6px;">⚡ Super Over</h3>${blk(0,A)}${blk(1,B)}<div style="color:var(--gold);font-weight:700;margin-top:6px;">${so.w?tn(so.w)+' won by Super Over':''}</div></div>`;
+  }
   const tn = k=>ecsEsc(state.teams[k].name);
   return `<div class="card" style="background:rgba(232,178,58,.10);border:1px solid var(--gold);margin-top:10px;"><h3 style="margin:0 0 6px;">⚡ Super Over</h3>`+
     so.ord.map((k,i)=>{ const r = so.r[k]||{}; const o = so.ord[i?0:1];
       return `<div style="margin:4px 0;"><b>${i?'2nd':'1st'} bat — ${tn(k)}: ${r.runs}/${r.wk}</b>${r.bat?`<div class="muted" style="font-size:.76rem;">Batters: ${ecsEsc(r.bat)}</div>`:''}${r.bowl?`<div class="muted" style="font-size:.76rem;">Bowler (${tn(o)}): ${ecsEsc(r.bowl)}</div>`:''}</div>`; }).join('')+
     `<div style="color:var(--gold);font-weight:700;margin-top:6px;">${tn(so.w)} won by Super Over</div></div>`;
 }
+/* ===== v164 LIVE SUPER OVER (proper ball-by-ball scoring) ===== */
+function soPresent(m,tk){ return teamPlayers(tk).filter(p=>!(m.attendance&&m.attendance[tk]&&m.attendance[tk][p.id]===false)); }
+function soSim(inn, target){
+  if(!inn || !inn.open) return {runs:0,wk:0,legal:0,extras:0,bats:{},bowl:{r:0,w:0,legal:0},out:[],seq:[],needNew:false,done:false,striker:null,non:null,why:''};
+  const o = {runs:0, wk:0, legal:0, extras:0, striker:inn.open[0], non:inn.open[1], bats:{}, bowl:{r:0,w:0,legal:0}, out:[], seq:[], needNew:false, done:false, why:''};
+  const bt = id=>{ if(!o.bats[id]) o.bats[id] = {r:0,b:0,out:false,f:0,s:0}; return o.bats[id]; };
+  bt(o.striker); bt(o.non);
+  (inn.ev||[]).forEach(e=>{
+    if(e.t==='in'){ o.striker = e.id; bt(e.id); o.needNew = false; return; }
+    const x = e.x||'', add = Number(e.r)||0;
+    if(x==='wd'||x==='nb'){ o.runs += 1+add; o.extras += 1+add; o.bowl.r += 1+add; if(x==='nb'&&add){ const b=bt(o.striker); b.r+=add; if(add===4)b.f++; if(add===6)b.s++; } o.seq.push({t:x==='wd'?'Wd':'Nb'+(add?'+'+add:''),k:'x'}); if(x==='nb'&&add%2===1){ const q=o.striker; o.striker=o.non; o.non=q; } return; }
+    o.legal++; o.bowl.legal++; const b = bt(o.striker); b.b++;
+    if(e.w){ o.wk++; o.bowl.w++; b.out = true; o.out.push(o.striker); o.seq.push({t:'W',k:'w'}); o.needNew = o.wk<2; return; }
+    o.runs += add; o.bowl.r += add; b.r += add; if(add===4)b.f++; if(add===6)b.s++; o.seq.push({t:String(add),k:add>=4?'b':'r'});
+    if(add%2===1){ const q=o.striker; o.striker=o.non; o.non=q; }
+  });
+  if(o.wk>=2){ o.done=true; o.why='All out'; }
+  else if(o.legal>=6){ o.done=true; o.why='Over complete'; }
+  else if(target!=null && o.runs>=target){ o.done=true; o.why='Target chase'; }
+  return o;
+}
+function soFinalize(m){
+  const so = m.so, f = so.ord[0], s = so.ord[1];
+  const A = soSim(so.inn[0]), B = soSim(so.inn[1], A.runs+1);
+  const mk = (sim,inn,bt,bw)=>({runs:sim.runs, wk:sim.wk,
+    bat:Object.keys(sim.bats).map(id=>playerName(bt,id)+' '+sim.bats[id].r+'('+sim.bats[id].b+')'+(sim.bats[id].out?'':'*')).join(', '),
+    bowl:inn.bowler?(playerName(bw,inn.bowler)+' '+sim.bowl.w+'/'+sim.bowl.r):''});
+  so.r = {[f]:mk(A,so.inn[0],f,s), [s]:mk(B,so.inn[1],s,f)};
+  so.live = true;
+  if(B.runs>A.runs) so.w = s; else if(A.runs>B.runs) so.w = f; else so.w = so.tieW || '';
+  if(so.w) m.resultText = computeResultText(m);
+  return so.w;
+}
+function openSuperOverLive(m){
+  if(!soCanE(m)){ alert('Super Over sirf tied (barabar) completed match par ho sakta hai.'); return; }
+  const f0 = (m.innings && m.innings[1]) ? m.innings[1].battingTeam : 'B', s0 = f0==='A'?'B':'A';
+  if(!m.so || !m.so.inn){ m.so = {ord:[f0,s0], inn:[{open:null,bowler:null,ev:[]},{open:null,bowler:null,ev:[]}], live:true, w:''}; }
+  const so = m.so;
+  const ov = el(`<div style="position:fixed;inset:0;z-index:9999;background:var(--bg,#0e1a2b);overflow:auto;padding:12px 12px 90px;"></div>`);
+  const tn = k=>state.teams[k].name;
+  const chip = x=>`<span style="display:inline-block;min-width:26px;text-align:center;padding:4px 7px;margin:2px;border-radius:14px;font-weight:800;background:${x.k==='w'?'#d64545':x.k==='b'?'#2e9e5b':x.k==='x'?'#c98a1a':'#34425a'};color:#fff;">${x.t}</span>`;
+  const sel = (id, arr, ph)=>`<select id="${id}" style="width:100%;margin:4px 0;"><option value="">${ph}</option>${arr.map(p=>`<option value="${p.id}">${ecsEsc(p.name)}</option>`).join('')}</select>`;
+  const close = ()=>{ try{ const A=soSim(so.inn[0]); if(so.inn[1].open && soSim(so.inn[1],A.runs+1).done) soFinalize(m); }catch(e){} ov.remove(); _quotaUsageCache=null; saveState(); render(); };
+  function draw(){
+    const A = soSim(so.inn[0]);
+    { const _f = so.inn[1].open && soSim(so.inn[1], A.runs+1).done; if(!_f && so.w){ so.w=''; so.r=undefined; m.resultText = computeResultText(m); } } const iA = A.done || so.inn[1].open ? 1 : 0;
+    let ii = 0; if(so.inn[0].open && A.done) ii = 1;
+    if(!so.inn[0].open) ii = 0;
+    const inn = so.inn[ii], bt = so.ord[ii], bw = so.ord[ii?0:1];
+    const tgt = ii===1 ? A.runs+1 : null;
+    const sim = inn.open ? soSim(inn, tgt) : null;
+    const B = (ii===1 && inn.open) ? sim : null;
+    let h = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><button class="btn secondary small" id="soBack">⬅ Band karo</button><h2 style="margin:0;flex:1;">⚡ Super Over — Match ${m.number}</h2></div>`;
+    h += `<div class="muted" style="font-size:.76rem;">1 over, 2 wicket. Team 1: ${ecsEsc(tn(so.ord[0]))} · Team 2: ${ecsEsc(tn(so.ord[1]))}</div>`;
+    if(ii===1 || (so.inn[0].open&&A.done)) h += `<div class="card" style="margin:8px 0;"><b>${ecsEsc(tn(so.ord[0]))}: ${A.runs}/${A.wk}</b> (${Math.floor(A.legal/6)}.${A.legal%6} ov)</div>`;
+    const finished = so.inn[1].open && soSim(so.inn[1], A.runs+1).done;
+    if(finished){
+      const Bf = soSim(so.inn[1], A.runs+1); const tie = A.runs===Bf.runs;
+      soFinalize(m);
+      h += `<div class="card" style="border:1px solid var(--gold);"><h3 style="margin-top:0;">🏁 Super Over khatam</h3><p><b>${ecsEsc(tn(so.ord[0]))} ${A.runs}/${A.wk}</b> — <b>${ecsEsc(tn(so.ord[1]))} ${Bf.runs}/${Bf.wk}</b></p>`;
+      if(tie) h += `<p class="muted">Super Over bhi barabar — winner chunein (boundary count / captain):</p><select id="soTie" style="width:100%"><option value="">— chuno —</option><option value="${so.ord[0]}" ${so.tieW===so.ord[0]?'selected':''}>${ecsEsc(tn(so.ord[0]))}</option><option value="${so.ord[1]}" ${so.tieW===so.ord[1]?'selected':''}>${ecsEsc(tn(so.ord[1]))}</option></select>`;
+      h += `<button class="btn gold" id="soDone" style="width:100%;margin-top:8px;">✅ Result save karo</button><button class="btn secondary" id="soUndoEnd" style="width:100%;margin-top:6px;">↩️ Akhri ball undo</button></div>`;
+    } else if(!inn.open){
+      if(ii===1) h += `<button class="btn secondary" id="soUndo" style="width:100%;margin-bottom:6px;">↩️ 1st innings ki akhri ball undo</button>`;
+      const bats = soPresent(m,bt), bowls = soPresent(m,bw);
+      h += `<div class="card" style="margin:8px 0;"><h3 style="margin-top:0;">${ii+1===1?'1st':'2nd'} batting: ${ecsEsc(tn(bt))}${tgt!=null?` — target ${tgt}`:''}</h3>
+        <label>Striker</label>${sel('soS',bats,'— batsman chuno —')}<label>Non-striker</label>${sel('soN',bats,'— batsman chuno —')}
+        <label>Bowler (${ecsEsc(tn(bw))})</label>${sel('soB',bowls,'— bowler chuno —')}
+        <button class="btn gold" id="soStart" style="width:100%;margin-top:8px;">▶ ${ii+1===1?'1st':'2nd'} innings shuru</button></div>`;
+    } else {
+      const st = sim;
+      const bl = id=>{ const b = st.bats[id]||{r:0,b:0}; return `${ecsEsc(playerName(bt,id))} <b>${b.r}</b> (${b.b})`; };
+      h += `<div class="card" style="margin:8px 0;"><div style="font-size:1.5rem;font-weight:800;">${ecsEsc(tn(bt))} ${st.runs}/${st.wk} <span style="font-size:.9rem;font-weight:600;">(${Math.floor(st.legal/6)}.${st.legal%6} ov)</span></div>
+        ${tgt!=null?`<div class="muted">Target ${tgt} · chahiye ${Math.max(0,tgt-st.runs)} runs ${6-st.legal} ball me</div>`:''}
+        <div style="margin-top:6px;">🏏 ${bl(st.striker)} *<br>🏏 ${bl(st.non)}</div>
+        <div style="margin-top:4px;">🎯 ${ecsEsc(playerName(bw,inn.bowler))} ${Math.floor(st.bowl.legal/6)}.${st.bowl.legal%6}-${st.bowl.r}-${st.bowl.w}</div>
+        <div style="margin-top:6px;">${st.seq.map(chip).join('')||'<span class="muted">abhi koi ball nahi</span>'}</div></div>`;
+      if(st.needNew){
+        const used = new Set([...Object.keys(st.bats)]);
+        const rest = soPresent(m,bt).filter(p=>!used.has(p.id));
+        h += `<div class="card" style="border:1px solid #d64545;"><b>Wicket! Naya batsman chuno</b>${sel('soNew',rest,'— naya batsman —')}<button class="btn gold" id="soIn" style="width:100%;margin-top:6px;">✅ Batsman aaya</button></div>`;
+      } else if(st.done){
+        h += `<div class="card"><b>${st.why}</b> — ${ecsEsc(tn(bt))} ${st.runs}/${st.wk}</div>`;
+        if(ii===0) h += `<button class="btn gold" id="soNext" style="width:100%;">▶ 2nd innings (chase) shuru</button>`;
+      } else {
+        h += `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">${[0,1,2,3,4,6].map(r=>`<button class="btn secondary" data-r="${r}" style="font-size:1.3rem;font-weight:800;padding:14px 0;">${r}</button>`).join('')}<button class="btn secondary" data-x="wd" style="padding:14px 0;">Wd</button><button class="btn secondary" data-x="nb" style="padding:14px 0;">No Ball</button></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;"><button class="btn danger" data-w="1" style="padding:14px 0;font-weight:800;">🔴 OUT</button><button class="btn secondary" data-x="nb4" style="padding:14px 0;">NB + 4</button></div>`;
+      }
+      h += `<button class="btn secondary" id="soUndo" style="width:100%;margin-top:10px;">↩️ Undo</button>`;
+    }
+    h += `<button class="btn secondary small" id="soManual" style="margin-top:14px;">✍️ Sirf score entry (manual) use karo</button>`;
+    ov.innerHTML = h;
+    const q = s=>ov.querySelector(s);
+    q('#soBack').onclick = close;
+    q('#soManual').onclick = ()=>{ if(!confirm('Live scoring chhod kar sirf score entry karein? (jo live ball-by-ball hua wo hat jayega)')) return; ov.remove(); delete m.so; openSuperOverModal(m); };
+    const lastEv = ()=>{ const k = so.inn[ii]; return k; };
+    if(q('#soStart')) q('#soStart').onclick = ()=>{
+      const s1=q('#soS').value, n1=q('#soN').value, b1=q('#soB').value;
+      if(!s1||!n1||!b1){ alert('Striker, non-striker aur bowler teeno chunein.'); return; }
+      if(s1===n1){ alert('Striker aur non-striker alag hone chahiye.'); return; }
+      inn.open=[s1,n1]; inn.bowler=b1; saveState(); draw(); };
+    ov.querySelectorAll('[data-r]').forEach(b=> b.onclick = ()=>{ inn.ev.push({t:'ball',r:Number(b.dataset.r)}); saveState(); draw(); });
+    ov.querySelectorAll('[data-x]').forEach(b=> b.onclick = ()=>{ const x=b.dataset.x; inn.ev.push(x==='nb4'?{t:'ball',x:'nb',r:4}:{t:'ball',x}); saveState(); draw(); });
+    ov.querySelectorAll('[data-w]').forEach(b=> b.onclick = ()=>{ if(confirm('OUT confirm?')){ inn.ev.push({t:'ball',w:1}); saveState(); draw(); } });
+    if(q('#soIn')) q('#soIn').onclick = ()=>{ const v=q('#soNew').value; if(!v){ alert('Naya batsman chunein.'); return; } inn.ev.push({t:'in',id:v}); saveState(); draw(); };
+    if(q('#soNext')) q('#soNext').onclick = ()=>{ draw2(); };
+    const undo = ()=>{ const tgtInn = (finished || (ii===1 && so.inn[1].open)) ? so.inn[1] : so.inn[0]; if(!tgtInn.ev.length){ if(tgtInn===so.inn[1]&&so.inn[1].open){ so.inn[1].open=null; so.inn[1].bowler=null; } else if(tgtInn===so.inn[0]&&so.inn[0].open){ so.inn[0].open=null; so.inn[0].bowler=null; } saveState(); draw(); return; } tgtInn.ev.pop(); saveState(); draw(); };
+    if(q('#soUndo')) q('#soUndo').onclick = undo;
+    if(q('#soUndoEnd')) q('#soUndoEnd').onclick = undo;
+    if(q('#soTie')) q('#soTie').onchange = e=>{ so.tieW = e.target.value; };
+    if(q('#soDone')) q('#soDone').onclick = ()=>{
+      const w = soFinalize(m); if(!w){ alert('Super Over bhi barabar hai — winner chunein.'); return; }
+      m.resultText = computeResultText(m); try{ editLogAdd(m,'Super Over (live): '+m.resultText); }catch(e){}
+      _quotaUsageCache = null; ov.remove(); saveState(); render(); };
+  }
+  function draw2(){ draw(); }
+  document.body.appendChild(ov); draw();
+}
+
 function openSuperOverModal(m){
   if(!soCanE(m)){ alert('Super Over sirf tied (barabar) completed match par ho sakta hai.'); return; }
   const f = (m.innings && m.innings[1]) ? m.innings[1].battingTeam : 'B', s = f==='A'?'B':'A', so = m.so;
@@ -8064,8 +8202,8 @@ function renderInningsEndControls(matchIdx, innIdx){
     };
     card.appendChild(btn);
     if(!isEditMode && matchWinnerKey(m,true)==='tie' && !m.manualResult){
-      const sob = el(`<button class="btn secondary" style="margin-top:8px;">⚡ Match tied hai — Super Over khelo / entry karo</button>`);
-      sob.onclick = ()=>{ m.status = "completed"; m.resultText = resultText; trimUndoHistory(m); saveState(); openSuperOverModal(m); };
+      const sob = el(`<button class="btn secondary" style="margin-top:8px;">⚡ Match tied hai — Super Over LIVE khelo</button>`);
+      sob.onclick = ()=>{ m.status = "completed"; m.resultText = resultText; trimUndoHistory(m); saveState(); openSuperOverLive(m); };
       card.appendChild(sob);
     }
   }
@@ -8207,8 +8345,12 @@ function playerMatchQuotaBreakdown(tk, pid){
     }
     const isAbsent = m.attendance[tk][pid]===false;
     let batRaw=0, isOut=false, bowlRaw=0, nbFaced=0, nbRuns=0;
+    let remOut;
     (m.innings||[]).forEach(inn=>{
+      let _lg = 0; const _tot = inn.overs ? inn.overs*6 : ((m.overs||0)*6);
       inn.balls.forEach(b=>{
+        const _before = _lg; if(b.isLegal) _lg++;
+        if(b.isWicket && (b.dismissedId||b.batterId)===pid) remOut = _tot>0 ? Math.max(0,_tot-_before) : undefined;
         if(b.batterId===pid && b.extraType==="noball"){ nbFaced++; nbRuns += (b.runs||0); } // v73: no-ball ka record
         if(b.batterId===pid && b.extraType!=="wide" && b.extraType!=="noball") batRaw++; // v72: no-ball quota ball nahi
         if(b.isLegal && b.bowlerId===pid) bowlRaw++;
@@ -8243,7 +8385,7 @@ function playerMatchQuotaBreakdown(tk, pid){
     // deduct hui hai (Player Stats table ka "Bat Used"). Pehle ye dono ALAG formula use kar rahe
     // thay (ye function bonus portion bhi round-up kar deti thi), is liye ek hi player ke liye
     // "Bat Used" aur "Bat Charged" mismatch ho jata tha.
-    let batCharged = isOut ? ecsRoundBalls(batNormalPortion) : batNormalPortion;
+    let batCharged = isOut ? ecsBatCharge(batNormalPortion, true, remOut) : batNormalPortion;
     if(batBonusPortion>0) batCharged += batBonusPortion;
     if(isAbsent) batCharged = Math.max(batPenalty, batCharged);
 
@@ -9378,7 +9520,7 @@ function buildMatchHistoryCard(m, opts){
           ${paused?'<button class="btn gold small" data-act="resume">▶ Resume this match</button>':''}
           <button class="btn secondary small" data-act="edit">✏️ Edit</button>
           <button class="btn gold small" data-act="pdf">🖨 Match PDF</button>${(paused||m.status==='completed')?'<button class="btn gold small" data-act="poster">🖼 Poster</button>':''}
-          ${soCanE(m)?`<button class="btn gold small" data-act="so">⚡ ${m.so?'Super Over edit':'Super Over'}</button>`:''}
+          ${soCanE(m)?`<button class="btn gold small" data-act="so">⚡ ${m.so?'Super Over (dekho/edit)':'Super Over LIVE khelo'}</button>`:''}
           <button class="btn secondary small" data-act="expmatch">⬇ Export Match</button>
           <button class="btn danger small" data-act="del">🗑</button>
         </div>
@@ -9429,7 +9571,7 @@ function buildMatchHistoryCard(m, opts){
     scWrap.innerHTML = (inn1?renderInningsScorecard(inn1, "1st Innings"):'') + (inn2? renderInningsScorecard(inn2, "2nd Innings") : '');
   }
   if(m.so) scWrap.insertAdjacentHTML('beforeend', soCardHtml(m));
-  const _so = card.querySelector('[data-act="so"]'); if(_so) _so.onclick = ()=> openSuperOverModal(m);
+  const _so = card.querySelector('[data-act="so"]'); if(_so) _so.onclick = ()=> (m.so && !m.so.inn) ? openSuperOverModal(m) : openSuperOverLive(m);
   if(paused) card.querySelector('[data-act="resume"]').onclick = ()=> resumeMatch(matchIdx);
   card.querySelector('[data-act="pdf"]').onclick = ()=> exportMatchPdf(m);
   const _hp = card.querySelector('[data-act="poster"]'); if(_hp) _hp.onclick = ()=> ecsPosterMenu('Match Posters', ecsMatchPosterItems(state, m));
@@ -11549,7 +11691,7 @@ function ecsSaveAllDefaults(s){
   root.defaults = {
     capBat:capBat(), capBowl:capBowl(), minRetire:minRetireCap(), minBowlers:minBowlersRequired(s.standardOvers),
     totalMatches:s.totalMatches, standardOvers:s.standardOvers,
-    quotaMode:(s.quotaMode==='fixed'?'fixed':'auto'), roundOff:Object.assign({}, s.roundOff||{mode:'always',unit:'pct',value:60}),
+    quotaMode:(s.quotaMode==='fixed'?'fixed':'auto'), roundOff:Object.assign({}, ecsRO()),
     standardMode:!!s.standardMode
   };
   root.penDefaults = { pen:Object.assign({}, penCfg(s)), bat:getAbsentPenaltyBalls('bat'), bowl:getAbsentPenaltyBalls('bowl'), halfN:q.half, blockN:q.block };
@@ -11562,7 +11704,7 @@ function ecsDefaultsFor(ns){
   const d = root.defaults || {};
   ['capBat','capBowl','minRetire','minBowlers'].forEach(k=>{ if(typeof d[k]==='number') ns[k] = d[k]; });
   if(d.quotaMode==='fixed'||d.quotaMode==='auto') ns.quotaMode = d.quotaMode;
-  if(d.roundOff && typeof d.roundOff==='object') ns.roundOff = Object.assign({}, d.roundOff);
+  if(d.roundOff && typeof d.roundOff==='object' && typeof d.roundOff.batMin==='number') ns.roundOff = Object.assign({}, d.roundOff);
   if(typeof d.standardMode==='boolean') ns.standardMode = d.standardMode;
   ecsFixedFill(ns);
 }
@@ -11718,28 +11860,32 @@ function renderSetup(){
       setK('#capBatIn','capBat',1,60); setK('#capBowlIn','capBowl',1,48); setK('#minRetIn','minRetire',0,60); setK('#minBowlIn','minBowlers',1,11);
       wrap.querySelector('#capReset').onclick = ()=>{ ['capBat','capBowl','minRetire','minBowlers'].forEach(k=>delete s[k]); _quotaUsageCache = null; saveState(); showToast('↺ Default values bahal ho gayin', true); render(); };
       wrap.querySelector('#capDef').onclick = ()=>{ root.defaults = {capBat:capBat(), capBowl:capBowl(), minRetire:minRetireCap(), minBowlers:minBowlersRequired(s.standardOvers)}; saveState(); showToast('📌 Naye series isi default se shuru honge', true); };
-      { // v90 — Round-off setting
-        const ro = s.roundOff = s.roundOff || {mode:'always', unit:'pct', value:60};
-        const card = el(`<div class="card" style="border-left:4px solid var(--gold);"><h2>🔁 Round-off (adhoora over)</h2>
-          <p class="muted" style="font-size:.76rem;margin:0 0 8px;">Batsman over ke beech out ho ya bowler ka over adhoora rahe to poora over quota se kate ya nahi — yahan tay karein (batting aur bowling dono). Innings khatam hone par (last wicket / target chase) bowler ke adhoore over par round-off kabhi nahi lagta, wahan asli balls hi charge hoti hain.</p>
-          <label>Mode</label><select id="roMode"><option value="always">ON — hamesha poora over (default)</option><option value="custom">Custom — apni marzi (percentage / balls)</option><option value="off">OFF — koi round-off nahi</option></select>
-          <div id="roCustom" style="display:none;"><div class="grid2"><div><label>Unit</label><select id="roUnit"><option value="pct">Percentage (%)</option><option value="balls">Balls (1 se 6)</option></select></div>
-          <div><label id="roLbl">Value</label><input type="number" id="roVal" min="0" step="1" inputmode="numeric"></div></div></div>
-          <p id="roTxt" style="color:var(--gold);font-size:.8rem;margin:8px 0 0;"></p><div id="roTbl" class="muted" style="font-size:.74rem;margin-top:6px;line-height:1.7;"></div></div>`);
-        const upd = ()=>{
-          card.querySelector('#roCustom').style.display = ro.mode==='custom' ? 'block' : 'none';
-          card.querySelector('#roLbl').textContent = ro.unit==='balls' ? 'Kam az kam kitni balls (e.g. 4)' : 'Over ka kam az kam kitna % (e.g. 60)';
-          const th = ecsRoundThreshold();
-          card.querySelector('#roTxt').textContent = ro.mode==='off' ? '✅ Round-off band: jitni balls khelin sirf utni hi charge hongi.'
-            : (ro.mode==='custom' ? (th>5 ? '✅ Is value par over kabhi round nahi hoga.' : `✅ Over ki ${th} ya zyada balls khelne ke baad out/adhoora ho to poora over charge (6); ${th} se kam balls par sirf asli balls charge.`) : '✅ Default: adhoora over hamesha poora count hota hai.');
-        };
-        const tbl = ()=>{ const th = ecsRoundThreshold(), cells = []; for(let n=1;n<=12;n++){ const r = n%6, ch = r===0 ? n : (r>=th ? n-r+6 : n); cells.push(`<span style="display:inline-block;margin:1px 6px 1px 0;white-space:nowrap;"><b>${n}</b>→${ch}</span>`); } card.querySelector('#roTbl').innerHTML = '<b>Batsman (12-ball stint) kitni ball par out → kitni ball charge:</b><br>'+cells.join('')+'<br>7th ball = doosre over ki 1st ball, isliye wahan 1st-ball wala hi hisaab lagta hai.'; };
-        const bump = ()=>{ _quotaUsageCache = null; saveState(); upd(); tbl(); };
-        card.querySelector('#roMode').value = ro.mode; card.querySelector('#roUnit').value = ro.unit; card.querySelector('#roVal').value = ro.value;
-        card.querySelector('#roMode').onchange = e=>{ ro.mode = e.target.value; bump(); };
-        card.querySelector('#roUnit').onchange = e=>{ ro.unit = e.target.value; ro.value = ro.unit==='balls' ? 4 : 60; card.querySelector('#roVal').value = ro.value; bump(); };
-        card.querySelector('#roVal').oninput = e=>{ ro.value = Number(e.target.value)||0; bump(); };
-        upd(); tbl(); wrap.appendChild(card);
+      { // v165 — Round-off setting (naya)
+        if(typeof (s.roundOff||{}).batMin!=='number') s.roundOff = Object.assign({}, ecsRO());
+        const ro = s.roundOff;
+        const card = el(`<div class="card" style="border-left:4px solid var(--gold);"><h2>🔁 Round-off (out / adhoora over)</h2>
+          <p class="muted" style="font-size:.76rem;margin:0 0 8px;">Quota se kitni balls katengi — batsman aur bowler ke liye alag tay karein. ⚠️ Is setting se pichhle khele hue matches ka quota hisaab bhi nayi rule ke mutabiq dobara banta hai.</p>
+          <h3 style="margin:8px 0 4px;">🏏 Batsman</h3>
+          <label>Out hone par kam az kam kitni balls katengi (0 = band)</label><input type="number" id="roBat" min="0" max="60" inputmode="numeric">
+          <label class="row" style="align-items:flex-start;gap:10px;cursor:pointer;margin:8px 0;"><input type="checkbox" id="roCap" style="margin-top:3px;width:18px;height:18px;flex-shrink:0;"><span style="font-size:.82rem;line-height:1.5;">Bowling team ki innings me <b>bachi hui balls</b> se zyada na katein (jaise aakhri ball par out ho to sirf utni)</span></label>
+          <p class="muted" style="font-size:.76rem;margin:0;">Retire ya not-out par hamesha sirf asli khelin balls. Agar batsman kam-az-kam wali balls se zyada khele to asli balls.</p>
+          <h3 style="margin:12px 0 4px;">⚾ Bowler</h3>
+          <label>Ek over me kam az kam kitni balls par poora over (6) katega (1–6; 7 = round-off band)</label><input type="number" id="roBowl" min="1" max="7" inputmode="numeric">
+          <label class="row" style="align-items:flex-start;gap:10px;cursor:pointer;margin:8px 0;"><input type="checkbox" id="roEnd" style="margin-top:3px;width:18px;height:18px;flex-shrink:0;"><span style="font-size:.82rem;line-height:1.5;">Innings khatam hone (all out / target chase) par adhoora over bhi <b>poora</b> katega</span></label>
+          <p id="roTxt" style="color:var(--gold);font-size:.8rem;margin:8px 0 0;"></p>
+          <button class="btn secondary small" id="roReset" style="margin-top:8px;">↺ Default (12 / 1 ball / ON / ON) par wapas</button></div>`);
+        const upd = ()=>{ const r = ecsRO(); card.querySelector('#roTxt').innerHTML =
+          '✅ Batsman: '+(r.batMin<=0?'round-off band — asli balls':`out par ${r.batMin} balls${r.batCap?' (ya bowling team ki bachi balls, jo kam ho)':''}; ${r.batMin}+ khele to asli`)+
+          '<br>✅ Bowler: '+(r.bowlMin>=7?'round-off band — asli balls':`over ki ${r.bowlMin}+ balls par poora over${r.bowlEnd?' (innings end par bhi)':' (innings end par asli balls)'}`); };
+        const bump = ()=>{ _quotaUsageCache = null; saveState(); upd(); };
+        card.querySelector('#roBat').value = ro.batMin; card.querySelector('#roCap').checked = ro.batCap!==false;
+        card.querySelector('#roBowl').value = ro.bowlMin; card.querySelector('#roEnd').checked = ro.bowlEnd!==false;
+        card.querySelector('#roBat').onchange = e=>{ ro.batMin = Math.max(0,Math.min(60,Math.round(Number(e.target.value))||0)); e.target.value = ro.batMin; bump(); };
+        card.querySelector('#roCap').onchange = e=>{ ro.batCap = e.target.checked; bump(); };
+        card.querySelector('#roBowl').onchange = e=>{ ro.bowlMin = Math.max(1,Math.min(7,Math.round(Number(e.target.value))||1)); e.target.value = ro.bowlMin; bump(); };
+        card.querySelector('#roEnd').onchange = e=>{ ro.bowlEnd = e.target.checked; bump(); };
+        card.querySelector('#roReset').onclick = ()=>{ s.roundOff = {batMin:12,batCap:true,bowlMin:1,bowlEnd:true}; bump(); showToast('↺ Round-off default par wapas', true); render(); };
+        upd(); wrap.appendChild(card);
       }
     }
     if(ecsSub==='mode'){
@@ -15797,11 +15943,12 @@ function ecsSsBuild(s){
         B.push({head:'QUOTA SYSTEM', icon:'🎯', color:'#7a4bd6', items:it});
         B.push({head:'ABSENT PLAYER PENALTY', icon:'🚫', color:'#d93f3f', items:[kv('Batting penalty', getAbsentPenaltyBalls('bat')+' balls', true), kv('Bowling penalty', getAbsentPenaltyBalls('bowl')+' balls', true), p('Absent player (cover ho ya na ho) ki itni balls uske season quota se katti hain. Agar cover nahi hui to wahi balls team ke Bonus Pool mein chali jati hain.')]});
         B.push({head:'DAY LIMITS', icon:'⏱️', color:'#0f8f84', items:[kv('Batting — ek stint mein max', ovTxt(capBat()), true), kv('Bowling — ek match mein max', ovTxt(capBowl()), true), kv('Retire se pehle kam az kam', minRetireCap()+' balls (stint ka aadha)'), kv('Absent-cover stint', `Bat ${getAbsentPenaltyBalls('bat')}b · Bowl ${getAbsentPenaltyBalls('bowl')}b`), p('Bonus ya special balls in limits ko nahi barhate — woh sirf adhoore stint ya over ka gap bharte hain. Sirf last man standing par koi limit nahi.')]});
-        const th0 = ecsRoundThreshold(), ro = s.roundOff || {mode:'always'};
-        const roTxt = ro.mode==='off' ? 'OFF — jitni balls khelin utni hi charge' : (ro.mode==='custom' ? `CUSTOM — ${ro.unit==='balls'?ro.value+' ball':ro.value+'%'} ya zyada` : 'ON — adhoora over hamesha poora');
-        B.push({head:'ROUND-OFF (OUT / ADHOORA OVER)', icon:'🔁', color:'#e08a1e', items:[kv('Round-off', roTxt, true),
-          p(th0>5 ? 'Round-off band: batsman jitni balls khele, bowler jitni daale, utni hi quota se katti hain.' : `Batsman over ke beech OUT ho ya bowler ka over adhoora rahe: agar over ki ${th0} ya zyada balls ho chuki hon to poora over (6) quota se katta hai; ${th0} se kam balls par sirf asli balls. Retire ya not-out par round-off nahi. Innings khatam hone par adhoore over mein asli balls hi charge hoti hain.`),
-          {t:'chips', cols:3, list:[1,2,3,4,5].map(n=>`Ball ${n} par out → ${ecsRoundBalls(n)}`)}, p('(Upar batsman ke 12-ball stint ke pehle over ka hisaab; 7th ball doosre over ki pehli ball hai.)')]});
+        { const r0 = ecsRO();
+        B.push({head:'ROUND-OFF (OUT / ADHOORA OVER)', icon:'🔁', color:'#e08a1e', items:[
+          kv('Batsman out par', r0.batMin>0 ? `${r0.batMin} balls${r0.batCap?' (bachi balls tak)':''}` : 'OFF — asli balls', true),
+          kv('Bowler adhoora over', r0.bowlMin>=7 ? 'OFF — asli balls' : `${r0.bowlMin}+ ball par poora over${r0.bowlEnd?' (innings end par bhi)':''}`, true),
+          p(r0.batMin>0 ? `Batsman kisi bhi ball par OUT ho to uske quota se kam az kam ${r0.batMin} balls katti hain${r0.batCap?' (agar bowling team ke paas itni balls baqi na hon to sirf utni jitni baqi thin)':''}. ${r0.batMin} se zyada khela to asli balls. Retire ya not-out par sirf asli balls.` : 'Batsman jitni balls khele utni hi katti hain.'),
+          p(r0.bowlMin>=7 ? 'Bowler jitni balls daale utni hi katti hain.' : `Bowler ne over ki ${r0.bowlMin} ya zyada balls ki hon to poora over (6) katta hai${r0.bowlEnd?' — all out ya chase khatam hone se adhoora reh gaya over bhi':''}.`)]}); }
         B.push({head:'DUBARA BATTING (RECALL)', icon:'🔄', color:'#1c9a52', items:[
           p('• Retire hone wala batsman foran wapas nahi aata — pehle baqi saare fresh batsman out ya khatam hone chahiye.'),
           p('• Wapsi mein jo pehle retire hua tha wo pehle aata hai (baari se).'),

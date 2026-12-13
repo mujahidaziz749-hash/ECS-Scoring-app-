@@ -647,7 +647,7 @@ const COL=['#2d7ff9','#1fbf6b','#e5484d','#f2b632','#9b6fd6','#22c3c3','#ff7a3d'
 const MODS=[['tour','🏆','Tournament Manager'],['ser','📅','Series Manager'],['ind','⚡','Individual Match'],['play','🏏','Play Match'],['teams','👥','Teams Manager'],['hist','📋','History of Matches'],['entry','💰','Entry Management'],['rules','📜','Rules & Regulations'],['plist','🧢','List of Players'],['data','💾','Import / Export']];
 const A={},V={};
 let pendingDone=null;
-function doneDialog(id){const m=db.matches.find(x=>x.id===id);if(!m)return;const o=dlg(`<div style="font-size:1.1rem;font-weight:800;margin-bottom:6px">✅ Match complete ho gaya</div><div class="win" style="margin-bottom:8px">${e(m.result)}</div><div style="font-size:.9rem;line-height:1.5">Is match ka scorecard dekhne ke liye <b>Main Menu → History of Matches</b> mein jao.</div><button class="b g wide" id="dp">⭐ Player of the Match poster</button>${soCan(m)&&!m.so?'<button class="b wide" id="dso">⚡ Super Over khelo / entry karo</button>':''}<button class="b s wide" id="dk">OK</button>`);if(o.querySelector('#dso'))o.querySelector('#dso').onclick=()=>{o.remove();go('home');setTimeout(()=>A.so(id),80)};o.querySelector('#dk').onclick=()=>{o.remove();go('home')};o.querySelector('#dp').onclick=()=>{o.remove();go('home');setTimeout(()=>A.pgo('mpom|'+id),80)}}
+function doneDialog(id){const m=db.matches.find(x=>x.id===id);if(!m)return;const o=dlg(`<div style="font-size:1.1rem;font-weight:800;margin-bottom:6px">✅ Match complete ho gaya</div><div class="win" style="margin-bottom:8px">${e(m.result)}</div><div style="font-size:.9rem;line-height:1.5">Is match ka scorecard dekhne ke liye <b>Main Menu → History of Matches</b> mein jao.</div><button class="b g wide" id="dp">⭐ Player of the Match poster</button>${soCan(m)&&!m.so?'<button class="b wide" id="dso">⚡ Super Over LIVE khelo</button>':''}<button class="b s wide" id="dk">OK</button>`);if(o.querySelector('#dso'))o.querySelector('#dso').onclick=()=>{o.remove();go('home');setTimeout(()=>A.so(id),80)};o.querySelector('#dk').onclick=()=>{o.remove();go('home')};o.querySelector('#dp').onclick=()=>{o.remove();go('home');setTimeout(()=>A.pgo('mpom|'+id),80)}}
 function R(){const TH={home:'home',teams:'teams',tour:'tour',ser:'series',ind:'indiv',play:'play',hist:'hist',entry:'entry',rules:'rules',plist:'players',data:'home',edit:'hist',pcareer:'players',lb:'hist'};document.body.className='th-'+(view==='play'&&cur()?'live':(TH[view]||'home'));$('#app').innerHTML=(view==='play'&&cur()?'<div class="row" style="margin-bottom:4px"><button class="b s" data-a="home" style="flex:1">🏠 Home</button><button class="b s" data-a="tools" style="flex:1">⋮ Tools</button></div>':view!=='home'?'<button class="b s" data-a="home">🏠 Home</button>':'')+(V[view]||V.home)();save();applyST();if(pendingDone){const id=pendingDone;pendingDone=null;doneDialog(id)}}
 function VW(){try{return !!(CL&&!isAdm())}catch(e){return false}}
 function go(v,c){view=v;ctx=c||{};R();scrollTo(0,0)}
@@ -1448,14 +1448,79 @@ A.bsa=v=>{const[ii,pid]=v.split('|'),m=db.matches.find(x=>x.id===ctx.mid),inn=m.
  recalc(m);elog(m,`Innings ${+ii+1}: ${PN(inn.bat,pid)} - ${before} -> ${st==='out'?'out':st==='retired'?'retired':'not out'}`);X();R()};
 A.er=v=>{const m=db.matches.find(x=>x.id===ctx.mid),o=m.result;if(v==='auto')delete m.man;else m.man=v;recalc(m);elog(m,`Result: "${o}" -> "${m.result}"`);R()};
 /* ===== v143 SUPER OVER (tied match ke liye) ===== */
+/* ===== v164 LIVE SUPER OVER (ball-by-ball) ===== */
+function soSim(inn,target){
+  if(!inn||!inn.open)return{runs:0,wk:0,legal:0,extras:0,bats:{},bowl:{r:0,w:0,legal:0},out:[],seq:[],needNew:false,done:false,striker:null,non:null,why:''};
+  const o={runs:0,wk:0,legal:0,extras:0,striker:inn.open[0],non:inn.open[1],bats:{},bowl:{r:0,w:0,legal:0},out:[],seq:[],needNew:false,done:false,why:''};
+  const bt=id=>{if(!o.bats[id])o.bats[id]={r:0,b:0,out:false,f:0,s:0};return o.bats[id]};bt(o.striker);bt(o.non);
+  const sw=()=>{const q=o.striker;o.striker=o.non;o.non=q};
+  (inn.ev||[]).forEach(x=>{
+    if(x.t==='in'){o.striker=x.id;bt(x.id);o.needNew=false;return}
+    const k=x.x||'',ad=Number(x.r)||0;
+    if(k==='wd'||k==='nb'){o.runs+=1+ad;o.extras+=1+ad;o.bowl.r+=1+ad;if(k==='nb'&&ad){const b=bt(o.striker);b.r+=ad;if(ad===4)b.f++;if(ad===6)b.s++}o.seq.push({t:k==='wd'?'Wd':'Nb'+(ad?'+'+ad:''),k:'x'});if(k==='nb'&&ad%2===1)sw();return}
+    o.legal++;o.bowl.legal++;const b=bt(o.striker);b.b++;
+    if(x.w){o.wk++;o.bowl.w++;b.out=true;o.out.push(o.striker);o.seq.push({t:'W',k:'w'});o.needNew=o.wk<2;return}
+    o.runs+=ad;o.bowl.r+=ad;b.r+=ad;if(ad===4)b.f++;if(ad===6)b.s++;o.seq.push({t:String(ad),k:ad>=4?'b':'r'});if(ad%2===1)sw()});
+  if(o.wk>=2){o.done=true;o.why='All out'}else if(o.legal>=6){o.done=true;o.why='Over complete'}else if(target!=null&&o.runs>=target){o.done=true;o.why='Target chase'}
+  return o}
+function soFinalize(m){
+  const so=m.so,f=so.ord[0],s=so.ord[1],A=soSim(so.inn[0]),B=soSim(so.inn[1],A.runs+1);
+  const mk=(sim,inn,bt,bw)=>({runs:sim.runs,wk:sim.wk,bat:Object.keys(sim.bats).map(id=>PN(bt,id)+' '+sim.bats[id].r+'('+sim.bats[id].b+')'+(sim.bats[id].out?'':'*')).join(', '),bowl:inn.bowler?(PN(bw,inn.bowler)+' '+sim.bowl.w+'/'+sim.bowl.r):''});
+  so.r={[f]:mk(A,so.inn[0],f,s),[s]:mk(B,so.inn[1],s,f)};
+  so.w=B.runs>A.runs?s:A.runs>B.runs?f:(so.tieW||'');
+  recalc(m);return so.w}
+A.so=id=>{const m=db.matches.find(x=>x.id===id);if(!m)return;if(m.so&&!m.so.inn)return A.som(id);soLive(m)};
+function soLive(m){
+  if(!soCan(m))return msgBox('Super Over sirf tied (barabar) completed match par ho sakta hai.');
+  const[f0,s0]=soOrd(m);
+  if(!m.so||!m.so.inn)m.so={ord:[f0,s0],inn:[{open:null,bowler:null,ev:[]},{open:null,bowler:null,ev:[]}],w:''};
+  const so=m.so,ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b1626;color:#fff;overflow:auto;padding:12px 12px 90px';document.body.appendChild(ov);
+  const chip=x=>`<span style="display:inline-block;min-width:26px;text-align:center;padding:4px 7px;margin:2px;border-radius:14px;font-weight:800;background:${x.k==='w'?'#d64545':x.k==='b'?'#2e9e5b':x.k==='x'?'#c98a1a':'#34425a'};color:#fff">${x.t}</span>`;
+  const sel=(id,arr,ph)=>`<select id="${id}" style="width:100%;margin:4px 0;padding:8px"><option value="">${ph}</option>${arr.map(p=>`<option value="${p.id}">${e(p.name)}</option>`).join('')}</select>`;
+  const close=()=>{try{const A=soSim(so.inn[0]);if(so.inn[1].open&&soSim(so.inn[1],A.runs+1).done)soFinalize(m);else recalc(m)}catch(x){}ov.remove();R()};
+  const draw=()=>{
+    const A=soSim(so.inn[0]);{const fd=so.inn[1].open&&soSim(so.inn[1],A.runs+1).done;if(!fd&&so.w){so.w='';so.r=undefined;recalc(m)}}
+    let ii=0;if(so.inn[0].open&&A.done)ii=1;
+    const inn=so.inn[ii],bt=so.ord[ii],bw=so.ord[ii?0:1],tgt=ii===1?A.runs+1:null,st=soSim(inn,tgt);
+    const fin=so.inn[1].open&&soSim(so.inn[1],A.runs+1).done;
+    let h=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><button class="b s sm" id="soBack">⬅ Band karo</button><h2 style="margin:0;flex:1;font-size:1.1rem">⚡ Super Over — Match ${m.no||''}</h2></div><div class="m">1 over, 2 wicket · 1st: ${e(T(so.ord[0]).name)} · 2nd: ${e(T(so.ord[1]).name)}</div>`;
+    if(ii===1)h+=`<div class="card"><b>${e(T(so.ord[0]).name)}: ${A.runs}/${A.wk}</b> (${Math.floor(A.legal/6)}.${A.legal%6} ov)</div>`;
+    if(fin){const Bf=soSim(so.inn[1],A.runs+1),tie=A.runs===Bf.runs;soFinalize(m);
+      h+=`<div class="card" style="border-color:#e8b23a"><h3 style="margin:0 0 6px">🏁 Super Over khatam</h3><p><b>${e(T(so.ord[0]).name)} ${A.runs}/${A.wk}</b> — <b>${e(T(so.ord[1]).name)} ${Bf.runs}/${Bf.wk}</b></p>${tie?`<p class="m">Barabar — winner chuno (boundary count / captain):</p><select id="soTie" style="width:100%;padding:8px"><option value="">— chuno —</option><option value="${so.ord[0]}" ${so.tieW===so.ord[0]?'selected':''}>${e(T(so.ord[0]).name)}</option><option value="${so.ord[1]}" ${so.tieW===so.ord[1]?'selected':''}>${e(T(so.ord[1]).name)}</option></select>`:''}<button class="b g wide" id="soDone" style="margin-top:8px">✅ Result save karo</button></div>`}
+    else if(!inn.open){
+      if(ii===1)h+=`<button class="b s wide" id="soUndo" style="margin-bottom:6px">↩️ 1st innings ki akhri ball undo</button>`;
+      const bats=T(bt).players,bowls=T(bw).players;
+      h+=`<div class="card"><h3 style="margin:0 0 6px">${ii?'2nd':'1st'} batting: ${e(T(bt).name)}${tgt!=null?` — target ${tgt}`:''}</h3><label>Striker</label>${sel('soS',bats,'— batsman chuno —')}<label>Non-striker</label>${sel('soN',bats,'— batsman chuno —')}<label>Bowler (${e(T(bw).name)})</label>${sel('soB',bowls,'— bowler chuno —')}<button class="b g wide" id="soStart" style="margin-top:8px">▶ ${ii?'2nd':'1st'} innings shuru</button></div>`}
+    else{
+      const bl=id=>{const b=st.bats[id]||{r:0,b:0};return `${e(PN(bt,id))} <b>${b.r}</b> (${b.b})`};
+      h+=`<div class="card"><div style="font-size:1.5rem;font-weight:800">${e(T(bt).name)} ${st.runs}/${st.wk} <span style="font-size:.9rem;font-weight:600">(${Math.floor(st.legal/6)}.${st.legal%6} ov)</span></div>${tgt!=null?`<div class="m">Target ${tgt} · chahiye ${Math.max(0,tgt-st.runs)} runs ${6-st.legal} ball me</div>`:''}<div style="margin-top:6px">🏏 ${bl(st.striker)} *<br>🏏 ${bl(st.non)}</div><div style="margin-top:4px">🎯 ${e(PN(bw,inn.bowler))} ${Math.floor(st.bowl.legal/6)}.${st.bowl.legal%6}-${st.bowl.r}-${st.bowl.w}</div><div style="margin-top:6px">${st.seq.map(chip).join('')||'<span class="m">abhi koi ball nahi</span>'}</div></div>`;
+      if(st.needNew){const used=new Set(Object.keys(st.bats)),rest=T(bt).players.filter(p=>!used.has(p.id));h+=`<div class="card" style="border-color:#d64545"><b>Wicket! Naya batsman chuno</b>${sel('soNew',rest,'— naya batsman —')}<button class="b g wide" id="soIn" style="margin-top:6px">✅ Batsman aaya</button></div>`}
+      else if(st.done){h+=`<div class="card"><b>${st.why}</b> — ${e(T(bt).name)} ${st.runs}/${st.wk}</div>`}
+      else h+=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">${[0,1,2,3,4,6].map(r=>`<button class="b s" data-r="${r}" style="font-size:1.3rem;font-weight:800;padding:14px 0">${r}</button>`).join('')}<button class="b s" data-x="wd" style="padding:14px 0">Wd</button><button class="b s" data-x="nb" style="padding:14px 0">No Ball</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="b d" data-w="1" style="padding:14px 0;font-weight:800">🔴 OUT</button><button class="b s" data-x="nb4" style="padding:14px 0">NB + 4</button></div>`;
+      h+=`<button class="b s wide" id="soUndo" style="margin-top:10px">↩️ Undo</button>`}
+    h+=`<button class="b s sm" id="soManual" style="margin-top:14px">✍️ Sirf score entry (manual) use karo</button>`;
+    ov.innerHTML=h;const q=s=>ov.querySelector(s);
+    q('#soBack').onclick=close;
+    q('#soManual').onclick=()=>{if(!confirm('Live scoring chhod kar sirf score entry karein? (jo live ball-by-ball hua wo hat jayega)'))return;ov.remove();delete m.so;recalc(m);A.som(m.id)};
+    if(q('#soStart'))q('#soStart').onclick=()=>{const s1=q('#soS').value,n1=q('#soN').value,b1=q('#soB').value;if(!s1||!n1||!b1)return alert('Striker, non-striker aur bowler teeno chuno.');if(s1===n1)return alert('Striker aur non-striker alag hone chahiye.');inn.open=[s1,n1];inn.bowler=b1;save();draw()};
+    ov.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{inn.ev.push({t:'ball',r:Number(b.dataset.r)});save();draw()});
+    ov.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const k=b.dataset.x;inn.ev.push(k==='nb4'?{t:'ball',x:'nb',r:4}:{t:'ball',x:k});save();draw()});
+    ov.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{if(confirm('OUT confirm?')){inn.ev.push({t:'ball',w:1});save();draw()}});
+    if(q('#soIn'))q('#soIn').onclick=()=>{const v=q('#soNew').value;if(!v)return alert('Naya batsman chuno.');inn.ev.push({t:'in',id:v});save();draw()};
+    if(q('#soUndo'))q('#soUndo').onclick=()=>{const tI=(fin||(ii===1&&so.inn[1].open))?so.inn[1]:so.inn[0];if(!tI.ev.length){tI.open=null;tI.bowler=null}else tI.ev.pop();save();draw()};
+    if(q('#soTie'))q('#soTie').onchange=ev=>{so.tieW=ev.target.value;soFinalize(m)};
+    if(q('#soDone'))q('#soDone').onclick=()=>{const w=soFinalize(m);if(!w)return alert('Super Over bhi barabar hai — winner chuno.');elog(m,'Super Over (live): '+m.result);ov.remove();R()}};
+  draw()}
+
 const soCan=m=>!!m&&m.status==='completed'&&(m.inns||[]).length===2&&!m.man&&(m.so||m.inns[0].runs===m.inns[1].runs);
 const soOrd=m=>{const f=m.inns[1].bat;return[f,f===m.a?m.b:m.a]};
 function soTxt(m){const so=m.so;if(!so)return'';const[f,s]=so.ord;return `${T(f).name} ${so.r[f].runs}/${so.r[f].wk} - ${T(s).name} ${so.r[s].runs}/${so.r[s].wk}`}
-function soHtml(m){const so=m.so;if(!so||!so.r)return'';return `<div class="card sci" style="background:rgba(232,178,58,.10);border-color:#e8b23a"><h3 class="sct">⚡ Super Over</h3>`+so.ord.map((t,i)=>{const r=so.r[t]||{};return `<div style="margin:4px 0"><b style="color:${T(t).color}">${i?'2nd':'1st'} bat — ${e(T(t).name)}: ${r.runs}/${r.wk}</b>${r.bat?`<div class="m">Batters: ${e(r.bat)}</div>`:''}${r.bowl?`<div class="m">Bowler (${e(T(i?so.ord[0]:so.ord[1]).name)}): ${e(r.bowl)}</div>`:''}</div>`}).join('')+`<div class="win" style="margin-top:6px">${e(so.w?T(so.w).name+' won by Super Over':'')}</div></div>`}
+function soHtml(m){const so=m.so;if(!so||!so.r)return'';if(so.inn){const A=soSim(so.inn[0]),B=soSim(so.inn[1],A.runs+1);const blk=(i,s)=>{const bt=so.ord[i],bw=so.ord[i?0:1],n=so.inn[i];if(!n.open)return'';return `<div style="margin:6px 0"><b>${i?'2nd':'1st'} bat — ${e(T(bt).name)}: ${s.runs}/${s.wk}</b> (${Math.floor(s.legal/6)}.${s.legal%6} ov)<table style="width:100%;font-size:.8rem">${Object.keys(s.bats).map(id=>{const b=s.bats[id];return `<tr><td>${e(PN(bt,id))}</td><td style="text-align:right"><b>${b.r}</b> (${b.b})</td><td style="text-align:right">${b.f}x4 ${b.s}x6</td><td>${b.out?'out':'not out'}</td></tr>`}).join('')}</table><div class="m">Bowler (${e(T(bw).name)}): ${e(PN(bw,n.bowler))} ${Math.floor(s.bowl.legal/6)}.${s.bowl.legal%6}-${s.bowl.r}-${s.bowl.w} · Extras ${s.extras}</div><div>${s.seq.map(x=>`<span style="display:inline-block;min-width:22px;text-align:center;margin:1px;padding:2px 5px;border-radius:10px;font-weight:700;background:${x.k==='w'?'#d64545':x.k==='b'?'#2e9e5b':x.k==='x'?'#c98a1a':'#34425a'};color:#fff">${x.t}</span>`).join('')}</div></div>`};return `<div class="card sci" style="background:rgba(232,178,58,.10);border-color:#e8b23a"><h3 class="sct">⚡ Super Over</h3>${blk(0,A)}${blk(1,B)}<div class="win" style="margin-top:6px">${e(so.w?T(so.w).name+' won by Super Over':'')}</div></div>`}return `<div class="card sci" style="background:rgba(232,178,58,.10);border-color:#e8b23a"><h3 class="sct">⚡ Super Over</h3>`+so.ord.map((t,i)=>{const r=so.r[t]||{};return `<div style="margin:4px 0"><b style="color:${T(t).color}">${i?'2nd':'1st'} bat — ${e(T(t).name)}: ${r.runs}/${r.wk}</b>${r.bat?`<div class="m">Batters: ${e(r.bat)}</div>`:''}${r.bowl?`<div class="m">Bowler (${e(T(i?so.ord[0]:so.ord[1]).name)}): ${e(r.bowl)}</div>`:''}</div>`}).join('')+`<div class="win" style="margin-top:6px">${e(so.w?T(so.w).name+' won by Super Over':'')}</div></div>`}
 {const _sc=sc;sc=function(m){return _sc(m)+soHtml(m)}}
 {const _ml=mlines;mlines=function(m){const o=_ml(m);if(m.so&&m.so.r){const[f,s]=m.so.ord,g=t=>{const r=m.so.r[t];return T(t).name+': '+r.runs+'/'+r.wk+(r.bat?' | Batters: '+r.bat:'')+(r.bowl?' | Bowler: '+r.bowl:'')};const i=o.findIndex(x=>/^# Edit History/.test(x)),a=['# Super Over',g(f),g(s),'Super Over result: '+(m.so.w?T(m.so.w).name+' won by Super Over':'-')];if(i<0)o.push(...a);else o.splice(i,0,...a)}return o}}
 {const _mc2=mcard;mcard=function(m){let h=_mc2(m);try{if(soCan(m))h=h.replace('<button class="b d sm" data-a="hdel"',`<button class="b sm" data-a="so" data-v="${m.id}">⚡ ${m.so?'Super Over edit':'Super Over'}</button><button class="b d sm" data-a="hdel"`)}catch(x){}return h}}
-A.so=id=>{const m=db.matches.find(x=>x.id===id);if(!m||!soCan(m))return msgBox('Super Over sirf tied (barabar) completed match par ho sakta hai.');
+A.som=id=>{const m=db.matches.find(x=>x.id===id);if(!m||!soCan(m))return msgBox('Super Over sirf tied (barabar) completed match par ho sakta hai.');
  const[f,s]=soOrd(m),so=m.so,v=(t,k,d)=>so&&so.r&&so.r[t]&&so.r[t][k]!=null?so.r[t][k]:d;
  const blk=(t,i)=>`<div class="card"><b>${i?'2nd':'1st'} batting: ${e(T(t).name)}</b><div class="row"><div><label>Runs</label><input id="sr${i}" type="number" min="0" inputmode="numeric" value="${v(t,'runs','')}"></div><div><label>Wickets</label><input id="sw${i}" type="number" min="0" max="10" inputmode="numeric" value="${v(t,'wk',0)}"></div></div><label>Batters (optional, jaise: Ali 8, Usman 4)</label><input id="sb${i}" value="${e(v(t,'bat',''))}"><label>Bowler jis ne ye over kiya (optional, jaise: Ahmed 1/6)</label><input id="sl${i}" value="${e(v(t,'bowl',''))}"></div>`;
  const o=dlg(`<div style="font-size:1.05rem;font-weight:800;margin-bottom:6px">⚡ Super Over — Match ${m.no||''}</div><div class="m">Match tied tha. Jis team ne match me 2nd batting ki wo Super Over me pehle batting karti hai. Dono teams ka score daalo.</div>${blk(f,0)}${blk(s,1)}<label>Agar Super Over bhi barabar ho to winner (boundary count / captain)</label><select id="sws"><option value="">— auto (zyada runs) —</option><option value="${f}" ${so&&so.w===f?'selected':''}>${e(T(f).name)}</option><option value="${s}" ${so&&so.w===s?'selected':''}>${e(T(s).name)}</option></select><div class="row" style="margin-top:8px"><button class="b s" id="sx">Cancel</button>${so?'<button class="b d" id="sd">🗑 Hatao</button>':''}<button class="b g" id="sv">💾 Save</button></div>`);
