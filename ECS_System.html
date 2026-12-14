@@ -716,7 +716,7 @@ function defaultState(seriesNumber){
     id: genSeriesId(),
     createdAt: new Date().toISOString(),
     seriesNumber: seriesNumber || 1,
-    totalMatches: 8,
+    totalMatches: 9,
     standardOvers: 8, // used only as a starting estimate for the fair target — updates automatically once real match overs are known
     teams: {
       A: { name: "Team Blue", color: "blue", captainId: null, players: [] },
@@ -749,7 +749,7 @@ function defaultState(seriesNumber){
     absentPenaltyBat: 9,
     absentPenaltyBowl: 9,
     pen: { a3:true, a4:true, ent:true },
-    penHalfN: 4, penBlockN: 5,
+    penHalfN: 5, penBlockN: 6,
     capBat: 18, capBowl: 18, minRetire: 9, minBowlers: 5,
     roundOff: { batMin:12, batCap:true, bowlMin:1, bowlEnd:true },
 
@@ -2108,7 +2108,7 @@ function baseQuotaFor(teamKey, pid, kind){
 function penN(sr){
   const x = sr || state || {}; const tm = Number(x.totalMatches)||8;
   let h = Number(x.penHalfN), b = Number(x.penBlockN);
-  if(!(h>=1)) h = tm>=8 ? 4 : 3;
+  if(!(h>=1)) h = tm>=9 ? 5 : (tm>=8 ? 4 : 3);
   if(!(b>=1)) b = h+1;
   return {half:Math.round(h), block:Math.round(b)};
 }
@@ -2140,6 +2140,13 @@ function penBlocked(teamKey, pid){
   const c = penCfg();
   return !!(c.a4 && penAbsCount(teamKey, pid) >= penN().block);
 }
+/* v166: CAPTAIN / SCORER OVERRIDE — locked (block / quota khatam) player ko bhi select karne ka option; balls SPECIAL (quota se bahar). */
+function ovReasonFor(tk, pid){
+  const r = [];
+  try{ if(penBlocked(tk,pid)) r.push(penN().block+'+ matches absent — BLOCK'); }catch(e){}
+  return r.join(' + ');
+}
+function ovLog(m, tk, pid, kind){ try{ m.overrides = m.overrides||[]; m.overrides.push({tk, pid, kind, at:Date.now()}); }catch(e){} }
 function penReason(teamKey, pid){
   const c = penCfg(), r = [];
   if(c.a3 && penAbsCount(teamKey,pid)>=penN().half) r.push(penN().half+'+ matches absent');
@@ -2939,6 +2946,9 @@ function bowlingSequence(matchIdx, innIdx){
               + coverageSlots(tk, matchIdx, 'bowl').filter(sl => sl.absentId !== lastOverBowlerId).length,
     capped:    rows.filter(r => r.cls === 'capped').sort(byFewest),
     minblock:  rows.filter(r => r.cls === 'minblock').sort(byFewest),
+    blocked:   teamPlayers(tk).filter(p => m.attendance[tk][p.id] && penBlocked(tk, p.id)).map(p=>{
+      const sp = quotaSplit(tk, 'bowl', p.id, stats), dayUsed = m.dayBowl[p.id]||0, dayLeft = Math.max(0, capBowl()-dayUsed);
+      return Object.assign({p, dayUsed, dayLeft, rem:Math.min(dayLeft, sp.plainRemaining), isLastOver:(p.id===lastOverBowlerId)}, sp); }),
     needNew:   _needNew
   };
 }
@@ -5402,6 +5412,7 @@ function renderPickBatters(matchIdx, innIdx){
   function pickThis(pid, opts){
     opts = opts || {};
     if(!opts._ok){ ecsConfirmPick({kind:'bat', tk, pid, onOk:()=>pickThis(pid, Object.assign({}, opts, {_ok:true}))}); return; }
+    if(opts.pre){ try{ opts.pre(); }catch(e){ console.warn(e); } }
     undoHighlight = null;
     pushUndoSnapshot(m, innIdx);
     if(opts.lastMan){
@@ -5618,6 +5629,7 @@ function renderPickBatters(matchIdx, innIdx){
   }
 
   const waitingItems_pen = [];
+  const ovRows = [];   // v166: captain override candidates
   /* ---------- STEP 5 (v107) — Penalty: 4+ matches absent wale players, sirf bilkul akhir mein ---------- */
   if(seq.step===5){
     seq.blockedRows.forEach(r=>{
@@ -5631,7 +5643,7 @@ function renderPickBatters(matchIdx, innIdx){
     });
   }
   if(seq.step<5 && seq.blockedRows && seq.blockedRows.length){
-    seq.blockedRows.forEach(r=> waitingItems_pen.push({ name:r.p.name, tag:'⛔ PENALTY', why:penN().block+'+ matches absent — sab se aakhir mein' }));
+    seq.blockedRows.forEach(r=>{ if(!usedIds.includes(r.p.id)) ovRows.push({ pid:r.p.id, name:r.p.name, tag:'⛔ PENALTY', why:penN().block+'+ matches absent', have:Math.min(r.dayLeft, r.plainRemaining) }); });
   }
 
   /* ---------- Jo abhi lock hain (agle steps ke liye) — v58: koi alag "ABHI LOCKED" box ya step
@@ -5642,7 +5654,7 @@ function renderPickBatters(matchIdx, innIdx){
     seq.batCovers.forEach(slot=> waitingItems.push({ name: playerName(tk,slot.absentId), tag:'ABSENT', why:`Cover ${playerName(tk,slot.coveredBy)} ke zimme` }));
   }
   if(seq.step<3 && seq.locked.length){
-    seq.locked.forEach(r=> waitingItems.push({ name: r.p.name, tag:'LOCKED', why:`Quota khatam — ${r.used} balls kheli hain` }));
+    seq.locked.forEach(r=>{ if(!usedIds.includes(r.p.id)) ovRows.push({ pid:r.p.id, name:r.p.name, tag:'LOCKED', why:`Quota khatam — ${r.used} balls kheli hain`, have:Math.min(r.dayLeft, r.plainRemaining) }); });
   }
   if(seq.step<4 && seq.recallPool.length){
     seq.recallPool.forEach((pid,i)=>{
@@ -5655,6 +5667,22 @@ function renderPickBatters(matchIdx, innIdx){
     </button>`));
   });
 
+  /* v166 — CAPTAIN OVERRIDE: lock / quota-khatam players bhi select ho sakte hain (kaptaan ya scorer ki marzi se); balls SPECIAL (quota se bahar). */
+  const overridePickBat = (pid, have)=>{
+    pickThis(pid, {kind:'recall', note:'👑 Captain override (special balls, quota se bahar)', pre:()=>{
+      const need = Math.max(0, capBat() - specialRemainingFor(matchIdx, tk, pid, 'bat'));
+      if(need>0) grantSpecialBalls(matchIdx, tk, pid, 'bat', need);
+      ovLog(m, tk, pid, 'bat');
+    }});
+  };
+  ovRows.forEach(w=>{
+    const b = el(`<button class="choice-btn" style="border-color:#c0392b;background:rgba(192,57,43,.10);cursor:pointer;">🔓 ${w.name} <span class="tag" style="background:#c0392b;color:#fff;">${w.tag}</span> <span class="tag" style="background:#7a1f1f;color:#fff;">👑 OVERRIDE</span>
+      <span class="meta" style="color:#ff8f86;">${w.why} · kaptaan ki marzi se ${capBat()} balls tak (special — quota se bahar)</span>
+    </button>`);
+    b.onclick = ()=> overridePickBat(w.pid, w.have);
+    ecsBC.push({label: w.name+' · 👑 OVERRIDE ('+w.tag+')', go:()=>overridePickBat(w.pid, w.have)});
+    list.appendChild(b);
+  });
   if(list.children.length===0){
     list.appendChild(el(`<p class="muted" style="font-size:0.82rem;">Is step mein koi batsman available nahi hai.</p>`));
   }
@@ -5727,7 +5755,7 @@ function renderPickBowler(matchIdx, innIdx){
   wrap.appendChild(card);
   const list = card.querySelector('#pwList');
 
-  const pickBowler = (pid, _ok)=>{ if(!_ok){ ecsConfirmPick({kind:'bowl', tk:inn.bowlingTeam, pid, onOk:()=>pickBowler(pid,true)}); return; } undoHighlight = null; pushUndoSnapshot(m, innIdx); inn.bowlerId = pid; saveState(); render(); };
+  const pickBowler = (pid, _ok, pre)=>{ if(!_ok){ ecsConfirmPick({kind:'bowl', tk:inn.bowlingTeam, pid, onOk:()=>pickBowler(pid,true,pre)}); return; } if(pre){ try{ pre(); }catch(e){ console.warn(e); } } undoHighlight = null; pushUndoSnapshot(m, innIdx); inn.bowlerId = pid; saveState(); render(); };
   /* v55 — TAP-TO-SELECT (bowler): naam par tap karte hi bowler set; gap ho to khud lag jata hai
      (pehle team-pool ki bonus, warna special) — alag "assign" step nahi. */
   let _lastBowlTapAt = 0;
@@ -5799,12 +5827,21 @@ function renderPickBowler(matchIdx, innIdx){
   });
 
   /* ZERO balls: jab tak open/absent/gap wale available hain, in ko bonus/special nahi milti. */
+  /* v166 — CAPTAIN OVERRIDE (bowling): quota-khatam (waiting) aur penalty-block wale bhi select ho sakte hain; balls SPECIAL. */
+  const ovBowl = (r, why, tag)=>{
+    if(r.isLastOver){ lockedLastOver(r); return; }
+    if(r.dayLeft < needed){ list.appendChild(el(`<button class="choice-btn" style="opacity:0.55;cursor:not-allowed;" disabled>🔒 ${r.p.name} <span class="tag">LIMIT</span><span class="meta">Aaj ${capBowl()} balls ki hard limit — override se bhi ziyada nahi</span></button>`)); return; }
+    const gapO = Math.max(0, needed - (r.rem||0));
+    const go = ()=> pickBowler(r.p.id, false, ()=>{ const g = Math.max(0, gapO - specialRemainingFor(matchIdx, tk, r.p.id, 'bowl')); if(g>0) grantSpecialBalls(matchIdx, tk, r.p.id, 'bowl', g); ovLog(m, tk, r.p.id, 'bowl'); });
+    const b = el(`<button class="choice-btn" style="border-color:#c0392b;background:rgba(192,57,43,.10);cursor:pointer;">🔓 ${r.p.name} <span class="tag" style="background:#c0392b;color:#fff;">${tag}</span> <span class="tag" style="background:#7a1f1f;color:#fff;">👑 OVERRIDE</span>
+      <span class="meta" style="color:#ff8f86;">${why} · kaptaan ki marzi se ${gapO>0?gapO+' special balls':'apni balls'} · ${careerLine(r.p.id, r.dayUsed)}</span>
+    </button>`);
+    b.onclick = go; ecsBW.push({label:r.p.name+' · 👑 OVERRIDE ('+tag+')', go});
+    list.appendChild(b);
+  };
+  (seq.blocked||[]).forEach(r=> ovBowl(r, penN().block+'+ matches absent', '⛔ PENALTY'));
   if(seq.tier1Count>0){
-    seq.zero.forEach(r=>{
-      list.appendChild(el(`<button class="choice-btn" style="opacity:0.55;cursor:not-allowed;" disabled>🔒 ${r.p.name} <span class="pill complete">QUOTA KHATAM</span>
-        <span class="meta">${careerLine(r.p.id, r.dayUsed)}</span>
-      </button>`));
-    });
+    seq.zero.forEach(r=> ovBowl(r, 'Quota khatam', 'QUOTA KHATAM'));
   } else {
     seq.zero.forEach(r=>{
       if(r.isLastOver){ lockedLastOver(r); return; }
@@ -11678,11 +11715,20 @@ function ecsFixedFill(ns){
 }
 function ecsMigrateDefaults(){
   try{
-    if(!root || root.dflt142) return;
+    if(!root) return;
+    if(!root.dflt142){
     root.dflt142 = 1;
     root.defaults = {capBat:18, capBowl:18, minRetire:9, minBowlers:5};
     root.penDefaults = {pen:{a3:true,a4:true,ent:true}, bat:9, bowl:9, halfN:4, blockN:5};
     root.penKeep = true;
+    }
+  }catch(e){}
+  try{
+    if(root && !root.dflt166){   /* v166: 9 match ki series — 5 absent par half, 6 par block */
+      root.dflt166 = 1;
+      if(root.penDefaults){ root.penDefaults.halfN = 5; root.penDefaults.blockN = 6; }
+      if(root.defaults){ root.defaults.totalMatches = 9; }
+    }
   }catch(e){}
 }
 /* v143: current series ki saari settings ek click me naye series ka default */
@@ -12246,7 +12292,7 @@ function renderSeriesMgr(){
   groups.forEach(g=> wrap.appendChild(ecsGroupCard(g)));
   return wrap;
 }
-function createNewSeries(){ const _d = root.defaults||{}; ecsNewSeries = {name:'', type:'bi', total:(typeof _d.totalMatches==='number'?_d.totalMatches:8), overs:(typeof _d.standardOvers==='number'?_d.standardOvers:8), picks:['','','']}; ecsSub = null; activeTab = 'series'; render(); }
+function createNewSeries(){ const _d = root.defaults||{}; ecsNewSeries = {name:'', type:'bi', total:(typeof _d.totalMatches==='number'?_d.totalMatches:9), overs:(typeof _d.standardOvers==='number'?_d.standardOvers:8), picks:['','','']}; ecsSub = null; activeTab = 'series'; render(); }
 
 
 /* ================= PDFs (v86): Squad / Players list / Poster ================= */
