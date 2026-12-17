@@ -8317,9 +8317,10 @@ function renderStats(){
         <div class="pstat-row" style="margin-top:8px;">Batting — allowed ${fmtQ(q.allowedBat)} balls${q.fixedBat?' <span class="tag" style="background:#6a4bd6;color:#fff;">FIXED</span>':''}${q.bonusBat?` <span class="tag">+${q.bonusBat} bonus</span>`:''} &nbsp;·&nbsp; used ${q.usedBat} &nbsp;·&nbsp; remaining ${fmtQ(q.remainingBat)} ${q.batComplete?'<span class="pill complete">COMPLETE</span>':''}</div>
         <div class="bar ${q.batComplete?'red':''}"><div style="width:${batPct}%"></div></div>
         <div class="pstat-nums"><span>Runs: <b>${s.runsScored}</b></span><span>Wkts: <b>${s.wicketsTaken}</b></span><span>Runs Conc.: <b>${s.runsConceded}</b></span></div>
-        <button class="btn secondary small" style="width:100%;margin-top:8px;" data-role="reportBtn">📄 Full Report</button>
+        <div style="display:flex;gap:8px;margin-top:8px;"><button class="btn secondary small" style="flex:1;" data-role="reportBtn">📄 Full Report</button><button class="btn secondary small" style="flex:0 0 auto;" data-role="mergeBtn" title="Ye naam galat hai? Sahi naam mein merge karo">🔀 Merge</button></div>
       </div>`);
       pc.querySelector('[data-role="reportBtn"]').onclick = (e)=>{ e.stopPropagation(); openPlayerDetailModal(tk, p.id); };
+      pc.querySelector('[data-role="mergeBtn"]').onclick = (e)=>{ e.stopPropagation(); ecsMergeModal({name:p.name}); };
       pc.style.cursor = "pointer";
       pc.onclick = ()=> openPlayerDetailModal(tk, p.id);
       card.appendChild(pc);
@@ -15751,7 +15752,7 @@ function ecsMergeModal(r){
     <div class="row" style="margin-top:10px;"><button class="btn gold" id="mgok">✅ Merge karo</button><button class="btn secondary" id="mgx">Cancel</button></div></div></div>`);
   const inp = ov.querySelector('#mgn'), L = ov.querySelector('#mgl');
   const draw = ()=>{ const q = _rk(inp.value); L.innerHTML = '';
-    (root.playersReg||[]).filter(x=>x!==r && (!q || _rk(x.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,60).forEach(x=>{ const b = el(`<button class="choice-btn" style="padding:9px 12px;">${ecsEsc(x.name)}</button>`); b.onclick = ()=>{ inp.value = x.name; draw(); }; L.appendChild(b); }); };
+    (()=>{ const seen=new Set([_rk(r.name)]), out=[]; const add=n=>{ const k=_rk(n); if(k&&!seen.has(k)){ seen.add(k); out.push({name:n}); } }; (root.playersReg||[]).forEach(x=>add(x.name)); (root.seriesList||[]).forEach(s=>s.teams&&['A','B'].forEach(tk=>(s.teams[tk].players||[]).forEach(p=>add(p.name)))); return out.filter(x=>!q||_rk(x.name).includes(q)); })().sort((a,b)=>a.name.localeCompare(b.name)).slice(0,60).forEach(x=>{ const b = el(`<button class="choice-btn" style="padding:9px 12px;">${ecsEsc(x.name)}</button>`); b.onclick = ()=>{ inp.value = x.name; draw(); }; L.appendChild(b); }); };
   inp.oninput = draw; draw();
   ov.querySelector('#mgx').onclick = ()=> document.body.removeChild(ov);
   ov.querySelector('#mgok').onclick = ()=>{
